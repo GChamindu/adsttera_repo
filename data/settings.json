@@ -1,0 +1,21 @@
+{
+  "siteName": "MeetVibely Gallery",
+  "logoText": "MeetVibely",
+  "initialGalleryLimit": 5,
+  "galleryBatchSize": 10,
+  "initialVideoLimit": 3,
+  "videoBatchSize": 5,
+  "milestones": [
+    5,
+    15,
+    35
+  ],
+  "adsterra": {
+    "enabled": false,
+    "topBannerHtml": "",
+    "inlineBannerHtml": "",
+    "nativeBannerHtml": "",
+    "socialBarScriptUrl": "",
+    "directLinkUrl": ""
+  }
+}

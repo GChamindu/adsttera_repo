@@ -1,0 +1,289 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Lock, Sparkles, X } from "lucide-react";
+import type { MediaItem, ReferralStats, SiteSettings } from "@/lib/types";
+import { WhatsAppUnlockModal } from "./WhatsAppUnlockModal";
+import { AdSlot } from "./AdSlot";
+
+export function GalleryView({ initialRef }: { initialRef?: string }) {
+  const [items, setItems] = useState<MediaItem[]>([]);
+  const [categories, setCategories] = useState<string[]>([]);
+  const [activeCategory, setActiveCategory] = useState<string>("All");
+  const [settings, setSettings] = useState<SiteSettings | null>(null);
+  const [stats, setStats] = useState<ReferralStats | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [unlockOpen, setUnlockOpen] = useState(false);
+  const touchStartX = useRef<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      setLoading(true);
+      const refQuery = initialRef ? `?ref=${encodeURIComponent(initialRef)}` : "";
+      const [mediaRes, refRes] = await Promise.all([
+        fetch(`/api/media?type=gallery&category=${encodeURIComponent(activeCategory)}`),
+        fetch(`/api/referrals${refQuery}`),
+      ]);
+      const mediaJson = await mediaRes.json();
+      const refJson = await refRes.json();
+      if (!active) return;
+      setItems(mediaJson.items || []);
+      setCategories(["All", ...(mediaJson.categories || [])]);
+      setSettings(mediaJson.settings || null);
+      setStats(refJson);
+      setLoading(false);
+    }
+    load();
+    return () => {
+      active = false;
+    };
+  }, [activeCategory, initialRef]);
+
+  const unlockedLimit = stats?.unlockedGalleryCount ?? settings?.initialGalleryLimit ?? 5;
+  const unlockedItems = items.slice(0, unlockedLimit);
+
+  function openImage(idx: number) {
+    if (idx >= unlockedLimit) {
+      setUnlockOpen(true);
+      return;
+    }
+    setLightboxIndex(idx);
+    const item = items[idx];
+    if (item) {
+      fetch("/api/media", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: item.id }),
+      }).catch(() => {});
+    }
+  }
+
+  function stepLightbox(delta: number) {
+    if (lightboxIndex === null || unlockedItems.length === 0) return;
+    setLightboxIndex((lightboxIndex + delta + unlockedItems.length) % unlockedItems.length);
+  }
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (lightboxIndex === null) return;
+      if (e.key === "Escape") setLightboxIndex(null);
+      else if (e.key === "ArrowLeft") stepLightbox(-1);
+      else if (e.key === "ArrowRight") stepLightbox(1);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const activeItem = lightboxIndex !== null ? unlockedItems[lightboxIndex] : null;
+  const relatedItems = activeItem
+    ? unlockedItems.filter((i) => i.id !== activeItem.id).slice(0, 4)
+    : [];
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 pt-6">
+      {/* Hero Banner */}
+      <section className="rounded-3xl brand-gradient text-white p-6 md:p-8 mb-6 shadow-xl relative overflow-hidden">
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-xs font-bold mb-3">
+              <Sparkles className="w-3.5 h-3.5 text-[#FF1493]" />
+              <span>Community Gallery</span>
+            </span>
+            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">
+              Explore Curated Purple Moments
+            </h1>
+            <p className="text-sm text-white/85 mt-1 max-w-xl">
+              {unlockedItems.length} of {items.length} photos unlocked. Tap any photo to view full
+              screen or invite friends to unlock additional batches.
+            </p>
+          </div>
+          {items.length > unlockedLimit ? (
+            <button
+              type="button"
+              onClick={() => setUnlockOpen(true)}
+              className="cta-gradient px-5 py-3 rounded-full text-sm font-bold shadow-lg hover:scale-[1.02] transition-transform self-start md:self-auto"
+            >
+              Unlock More ({stats?.visits ?? 0}/{stats?.nextMilestone ?? 5} Invites)
+            </button>
+          ) : null}
+        </div>
+      </section>
+
+      {/* Category Filter Pills */}
+      {categories.length > 1 ? (
+        <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-4">
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setActiveCategory(cat)}
+              className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all ${
+                activeCategory === cat
+                  ? "cta-gradient text-white shadow-md"
+                  : "bg-white text-[#43008A] border border-purple-100 hover:border-[#7200D9]"
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {/* Skeleton Loader */}
+      {loading ? (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div
+              key={i}
+              className="aspect-[4/5] rounded-2xl bg-purple-100/70 animate-pulse"
+            />
+          ))}
+        </div>
+      ) : items.length === 0 ? (
+        <div className="rounded-3xl bg-white border border-purple-100 p-12 text-center">
+          <p className="font-bold text-[#43008A]">No gallery images yet.</p>
+          <p className="text-sm text-purple-900/60 mt-1">
+            Add images to <code>public/media/gallery/</code> or upload via Admin.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          {items.map((item, idx) => {
+            const locked = idx >= unlockedLimit;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => openImage(idx)}
+                className="group relative aspect-[4/5] rounded-2xl overflow-hidden bg-white border border-purple-100 glow-card text-left transition-transform hover:-translate-y-1"
+              >
+                <img
+                  src={item.url}
+                  alt={item.title}
+                  loading="lazy"
+                  className={`w-full h-full object-cover transition-transform duration-300 group-hover:scale-105 ${
+                    locked ? "blur-lg scale-110 brightness-75" : ""
+                  }`}
+                />
+                {locked ? (
+                  <div className="absolute inset-0 bg-[#1e063b]/55 flex flex-col items-center justify-center p-3 text-center text-white">
+                    <span className="w-11 h-11 rounded-full cta-gradient flex items-center justify-center shadow-lg mb-2">
+                      <Lock className="w-5 h-5" />
+                    </span>
+                    <span className="text-xs font-bold">Tap to Unlock</span>
+                  </div>
+                ) : (
+                  <div className="absolute inset-x-0 bottom-0 p-3 bg-gradient-to-t from-[#1a0533]/85 via-[#1a0533]/35 to-transparent text-white">
+                    <p className="text-xs font-bold truncate">{item.title}</p>
+                    <p className="text-[11px] text-white/75 truncate">{item.category}</p>
+                  </div>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {settings?.adsterra.enabled && settings.adsterra.inlineBannerHtml ? (
+        <div className="mt-6">
+          <AdSlot html={settings.adsterra.inlineBannerHtml} label="Sponsored" />
+        </div>
+      ) : null}
+
+      {/* Full-Screen Image Lightbox with Swipe & Related Images */}
+      {activeItem && lightboxIndex !== null ? (
+        <div
+          className="fixed inset-0 z-50 bg-[#0f031e]/95 backdrop-blur-md flex flex-col justify-between p-4"
+          role="dialog"
+          aria-modal="true"
+          onTouchStart={(e) => {
+            touchStartX.current = e.touches[0]?.clientX ?? null;
+          }}
+          onTouchEnd={(e) => {
+            if (touchStartX.current === null) return;
+            const delta = (e.changedTouches[0]?.clientX ?? 0) - touchStartX.current;
+            if (Math.abs(delta) > 45) {
+              stepLightbox(delta > 0 ? -1 : 1);
+            }
+            touchStartX.current = null;
+          }}
+        >
+          <div className="flex items-center justify-between text-white">
+            <span className="text-xs font-bold px-3 py-1.5 rounded-full bg-white/10">
+              {lightboxIndex + 1} / {unlockedItems.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => setLightboxIndex(null)}
+              className="w-10 h-10 rounded-full bg-white/15 hover:bg-[#FF1493] flex items-center justify-center transition-colors"
+              aria-label="Close lightbox"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          <div className="relative flex-1 flex items-center justify-center my-2 min-h-0">
+            <button
+              type="button"
+              onClick={() => stepLightbox(-1)}
+              className="hidden sm:flex absolute left-2 w-11 h-11 rounded-full bg-white/15 hover:bg-[#8500F5] text-white items-center justify-center"
+              aria-label="Previous image"
+            >
+              <ChevronLeft className="w-6 h-6" />
+            </button>
+
+            <img
+              src={activeItem.url}
+              alt={activeItem.title}
+              className="max-h-full max-w-full object-contain rounded-2xl shadow-2xl"
+            />
+
+            <button
+              type="button"
+              onClick={() => stepLightbox(1)}
+              className="hidden sm:flex absolute right-2 w-11 h-11 rounded-full bg-white/15 hover:bg-[#8500F5] text-white items-center justify-center"
+              aria-label="Next image"
+            >
+              <ChevronRight className="w-6 h-6" />
+            </button>
+          </div>
+
+          <div className="text-center text-white space-y-2">
+            <p className="text-sm font-bold">{activeItem.title}</p>
+            {activeItem.caption ? (
+              <p className="text-xs text-white/75">{activeItem.caption}</p>
+            ) : null}
+            {relatedItems.length > 0 ? (
+              <div className="flex items-center justify-center gap-2 pt-1 overflow-x-auto">
+                {relatedItems.map((rel) => {
+                  const relIdx = unlockedItems.findIndex((i) => i.id === rel.id);
+                  return (
+                    <button
+                      key={rel.id}
+                      type="button"
+                      onClick={() => setLightboxIndex(relIdx)}
+                      className="w-12 h-12 rounded-xl overflow-hidden border border-white/25 hover:border-[#FF1493] shrink-0"
+                    >
+                      <img src={rel.url} alt={rel.title} className="w-full h-full object-cover" />
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      <WhatsAppUnlockModal
+        open={unlockOpen}
+        onClose={() => setUnlockOpen(false)}
+        stats={stats}
+        directLinkUrl={settings?.adsterra.enabled ? settings.adsterra.directLinkUrl : undefined}
+      />
+    </div>
+  );
+}
+

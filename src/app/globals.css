@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+:root {
+  --purple-primary: #7200D9;
+  --purple-deep: #43008A;
+  --purple-bright: #8500F5;
+  --magenta: #E600A9;
+  --pink: #FF1493;
+  --bg-light: #FAF7FF;
+  --surface-white: #FFFFFF;
+}
+
+html,
+body {
+  background-color: var(--bg-light);
+  color: #1f1035;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  overflow-x: hidden;
+}
+
+.brand-gradient {
+  background: linear-gradient(135deg, #43008A 0%, #7200D9 52%, #E600A9 100%);
+}
+
+.cta-gradient {
+  background: linear-gradient(135deg, #FF1493 0%, #8500F5 100%);
+}
+
+.glow-card {
+  box-shadow: 0 12px 32px rgba(67, 0, 138, 0.10), 0 2px 8px rgba(230, 0, 169, 0.08);
+}
+
+.pb-mobile-safe {
+  padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+}
+

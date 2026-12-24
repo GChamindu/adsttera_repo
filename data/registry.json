@@ -1,0 +1,98 @@
+[
+  {
+    "id": "gallery:sample-008.svg",
+    "type": "gallery",
+    "title": "Sample 008",
+    "caption": "",
+    "category": "Featured",
+    "url": "/media/gallery/sample-008.svg",
+    "source": "local",
+    "enabled": true,
+    "views": 0,
+    "createdAt": "2026-12-19T19:06:21.279Z"
+  },
+  {
+    "id": "gallery:sample-007.svg",
+    "type": "gallery",
+    "title": "Sample 007",
+    "caption": "",
+    "category": "Featured",
+    "url": "/media/gallery/sample-007.svg",
+    "source": "local",
+    "enabled": true,
+    "views": 0,
+    "createdAt": "2026-12-19T19:06:21.279Z"
+  },
+  {
+    "id": "gallery:sample-006.svg",
+    "type": "gallery",
+    "title": "Sample 006",
+    "caption": "",
+    "category": "Featured",
+    "url": "/media/gallery/sample-006.svg",
+    "source": "local",
+    "enabled": true,
+    "views": 0,
+    "createdAt": "2026-12-19T19:06:21.279Z"
+  },
+  {
+    "id": "gallery:sample-005.svg",
+    "type": "gallery",
+    "title": "Sample 005",
+    "caption": "",
+    "category": "Featured",
+    "url": "/media/gallery/sample-005.svg",
+    "source": "local",
+    "enabled": true,
+    "views": 1,
+    "createdAt": "2026-12-19T19:06:21.279Z"
+  },
+  {
+    "id": "gallery:sample-004.svg",
+    "type": "gallery",
+    "title": "Sample 004",
+    "caption": "",
+    "category": "Featured",
+    "url": "/media/gallery/sample-004.svg",
+    "source": "local",
+    "enabled": true,
+    "views": 0,
+    "createdAt": "2026-12-19T19:06:21.279Z"
+  },
+  {
+    "id": "gallery:sample-003.svg",
+    "type": "gallery",
+    "title": "Sample 003",
+    "caption": "",
+    "category": "Featured",
+    "url": "/media/gallery/sample-003.svg",
+    "source": "local",
+    "enabled": true,
+    "views": 0,
+    "createdAt": "2026-12-19T19:06:21.279Z"
+  },
+  {
+    "id": "gallery:sample-002.svg",
+    "type": "gallery",
+    "title": "Sample 002",
+    "caption": "",
+    "category": "Featured",
+    "url": "/media/gallery/sample-002.svg",
+    "source": "local",
+    "enabled": true,
+    "views": 0,
+    "createdAt": "2026-12-19T19:06:21.279Z"
+  },
+  {
+    "id": "gallery:sample-001.svg",
+    "type": "gallery",
+    "title": "Sample 001",
+    "caption": "",
+    "category": "Featured",
+    "url": "/media/gallery/sample-001.svg",
+    "source": "local",
+    "enabled": true,
+    "views": 0,
+    "createdAt": "2026-12-19T19:06:21.279Z"
+  }
+]
