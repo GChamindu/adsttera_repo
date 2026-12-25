@@ -1,49 +1,58 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Lock, Sparkles, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Lock, Shuffle, Sparkles, X } from "lucide-react";
 import type { MediaItem, ReferralStats, SiteSettings } from "@/lib/types";
 import { WhatsAppUnlockModal } from "./WhatsAppUnlockModal";
 import { AdSlot } from "./AdSlot";
 
 export function GalleryView({ initialRef }: { initialRef?: string }) {
   const [items, setItems] = useState<MediaItem[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
   const [categories, setCategories] = useState<string[]>([]);
   const [activeCategory, setActiveCategory] = useState<string>("All");
   const [settings, setSettings] = useState<SiteSettings | null>(null);
   const [stats, setStats] = useState<ReferralStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [shuffling, setShuffling] = useState(false);
 
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [unlockOpen, setUnlockOpen] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    async function load() {
-      setLoading(true);
+  const loadGallery = useCallback(async (category: string, isShuffle = false) => {
+    if (isShuffle) setShuffling(true);
+    else setLoading(true);
+    try {
       const refQuery = initialRef ? `?ref=${encodeURIComponent(initialRef)}` : "";
       const [mediaRes, refRes] = await Promise.all([
-        fetch(`/api/media?type=gallery&category=${encodeURIComponent(activeCategory)}`),
+        fetch(
+          `/api/media?type=gallery&category=${encodeURIComponent(category)}&shuffle=1&limit=80`
+        ),
         fetch(`/api/referrals${refQuery}`),
       ]);
       const mediaJson = await mediaRes.json();
       const refJson = await refRes.json();
-      if (!active) return;
       setItems(mediaJson.items || []);
+      setTotalCount(mediaJson.total ?? (mediaJson.items?.length || 0));
       setCategories(["All", ...(mediaJson.categories || [])]);
       setSettings(mediaJson.settings || null);
       setStats(refJson);
+    } catch {
+      // keep previous state on transient network errors
+    } finally {
       setLoading(false);
+      setShuffling(false);
     }
-    load();
-    return () => {
-      active = false;
-    };
-  }, [activeCategory, initialRef]);
+  }, [initialRef]);
+
+  useEffect(() => {
+    loadGallery(activeCategory, false);
+  }, [activeCategory, loadGallery]);
 
   const unlockedLimit = stats?.unlockedGalleryCount ?? settings?.initialGalleryLimit ?? 5;
   const unlockedItems = items.slice(0, unlockedLimit);
+  const lockedRemainingCount = Math.max(0, totalCount - unlockedItems.length);
 
   function openImage(idx: number) {
     if (idx >= unlockedLimit) {
@@ -96,19 +105,32 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
               Explore Curated Purple Moments
             </h1>
             <p className="text-sm text-white/85 mt-1 max-w-xl">
-              {unlockedItems.length} of {items.length} photos unlocked. Tap any photo to view full
-              screen or invite friends to unlock additional batches.
+              <strong>{unlockedItems.length}</strong> unlocked &bull;{" "}
+              <strong>+{lockedRemainingCount}</strong> more photos available ({totalCount} total).
+              Tap any photo to view full screen or invite friends to unlock more batches.
             </p>
           </div>
-          {items.length > unlockedLimit ? (
+          <div className="flex flex-wrap items-center gap-2.5 self-start md:self-auto">
             <button
               type="button"
-              onClick={() => setUnlockOpen(true)}
-              className="cta-gradient px-5 py-3 rounded-full text-sm font-bold shadow-lg hover:scale-[1.02] transition-transform self-start md:self-auto"
+              onClick={() => loadGallery(activeCategory, true)}
+              disabled={shuffling}
+              className="px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-60"
             >
-              Unlock More ({stats?.visits ?? 0}/{stats?.nextMilestone ?? 5} Invites)
+              <Shuffle className={`w-4 h-4 ${shuffling ? "animate-spin" : ""}`} />
+              <span>{shuffling ? "Shuffling..." : "Shuffle Photos"}</span>
             </button>
-          ) : null}
+            {lockedRemainingCount > 0 ? (
+              <button
+                type="button"
+                onClick={() => setUnlockOpen(true)}
+                className="cta-gradient px-5 py-2.5 rounded-full text-xs font-bold shadow-lg hover:scale-[1.02] transition-transform"
+              >
+                Unlock +{lockedRemainingCount} More ({stats?.visits ?? 0}/
+                {stats?.nextMilestone ?? 5})
+              </button>
+            ) : null}
+          </div>
         </div>
       </section>
 

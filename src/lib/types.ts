@@ -7,8 +7,10 @@ export interface MediaItem {
   caption?: string;
   category: string;
   url: string;
+  embedUrl?: string;
   thumbnailUrl?: string;
   duration?: string;
+  tags?: string[];
   source: "local" | "external";
   enabled: boolean;
   views: number;
