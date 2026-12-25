@@ -489,6 +489,8 @@ export default function VideosPage() {
         stats={stats}
         directLinkUrl={settings?.adsterra.enabled ? settings.adsterra.directLinkUrl : undefined}
         shareContext={{
+          id: activeVideo?.id || items[0]?.id,
+          type: "video",
           title: activeVideo?.title || items[0]?.title,
           imageUrl: activeVideo?.thumbnailUrl || items[0]?.thumbnailUrl,
         }}

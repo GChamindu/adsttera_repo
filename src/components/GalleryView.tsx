@@ -398,6 +398,8 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
         stats={stats}
         directLinkUrl={settings?.adsterra.enabled ? settings.adsterra.directLinkUrl : undefined}
         shareContext={{
+          id: activeItem?.id || items[0]?.id,
+          type: "gallery",
           title: activeItem?.title || items[0]?.title,
           imageUrl: activeItem?.url || items[0]?.url,
         }}

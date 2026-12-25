@@ -1,12 +1,19 @@
 import type { Metadata } from "next";
 import { GalleryView } from "@/components/GalleryView";
 import { getSettings } from "@/lib/media-registry";
-import { getExternalAlbumPhotos } from "@/lib/external-feeds";
+import { getExternalAlbumPhotos, getExternalVideos } from "@/lib/external-feeds";
 
 export async function generateMetadata({
   searchParams,
 }: {
-  searchParams: Promise<{ ref?: string; img?: string; title?: string; desc?: string }>;
+  searchParams: Promise<{
+    ref?: string;
+    p?: string;
+    v?: string;
+    img?: string;
+    title?: string;
+    desc?: string;
+  }>;
 }): Promise<Metadata> {
   const params = await searchParams;
   const settings = getSettings();
@@ -15,16 +22,35 @@ export async function generateMetadata({
   let featuredTitle = params.title;
   let featuredDesc = params.desc;
 
+  if (!featuredImg && params.v) {
+    try {
+      const videos = await Promise.race([
+        getExternalVideos(false, 1),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 1500)),
+      ]);
+      const match = videos.find((v) => v.id === `ph:${params.v}`) || videos[0];
+      if (match) {
+        featuredImg = match.thumbnailUrl;
+        featuredTitle = featuredTitle || match.title;
+        featuredDesc = featuredDesc || `${match.category} • ${match.duration || "HD Video"}`;
+      }
+    } catch {
+      // fallback below
+    }
+  }
+
   if (!featuredImg) {
     try {
       const photos = await Promise.race([
         getExternalAlbumPhotos(false, 1),
         new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 1500)),
       ]);
-      if (photos[0]) {
-        featuredImg = photos[0].url;
-        featuredTitle = featuredTitle || photos[0].title;
-        featuredDesc = featuredDesc || photos[0].caption;
+      const targetId = params.p ? `ph-album:${params.p.replace("-", ":")}` : null;
+      const match = (targetId ? photos.find((p) => p.id === targetId) : undefined) || photos[0];
+      if (match) {
+        featuredImg = match.url;
+        featuredTitle = featuredTitle || match.title;
+        featuredDesc = featuredDesc || match.caption;
       }
     } catch {
       // use defaults
