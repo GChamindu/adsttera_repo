@@ -30,15 +30,21 @@ export function WhatsAppUnlockModal({
   if (!open) return null;
 
   const origin = typeof window !== "undefined" ? window.location.origin : "";
-  const urlObj = new URL(origin || "https://example.com");
-  if (stats?.code) urlObj.searchParams.set("ref", stats.code);
-  if (shareContext?.id) {
-    if (shareContext.id.startsWith("ph:")) {
-      urlObj.searchParams.set("v", shareContext.id.slice(3));
-    } else if (shareContext.id.startsWith("ph-album:")) {
-      urlObj.searchParams.set("p", shareContext.id.slice(9).replace(":", "-"));
-    }
+  const slugBase = (shareContext?.title || "exclusive-vip-collection")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 42) || "exclusive-vip";
+
+  let sharePath = "/";
+  if (shareContext?.id?.startsWith("ph:")) {
+    sharePath = `/s/${slugBase}-v${shareContext.id.slice(3)}`;
+  } else if (shareContext?.id?.startsWith("ph-album:")) {
+    sharePath = `/s/${slugBase}-p${shareContext.id.slice(9).replace(":", "-")}`;
   }
+
+  const urlObj = new URL(sharePath, origin || "https://example.com");
+  if (stats?.code) urlObj.searchParams.set("ref", stats.code);
   const referralUrl = origin ? urlObj.toString() : "";
 
   const shareText = `🔥 Exclusive Sri Lankan & Global Photos + HD Videos! Join now via my VIP link and unlock +10 bonus items: ${referralUrl}`;

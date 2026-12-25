@@ -63,9 +63,9 @@ export async function generateMetadata({
   const description = (
     featuredDesc || "Unlock exclusive photos, trending HD videos & live 1-on-1 cams. Share to unlock +10!"
   ).slice(0, 155);
-  const ogImage = `/api/og?title=${encodeURIComponent(title)}&subtitle=${encodeURIComponent(
-    description
-  )}${featuredImg ? `&img=${encodeURIComponent(featuredImg)}` : ""}`;
+  const ogImage =
+    featuredImg ||
+    `/api/og?title=${encodeURIComponent(title)}&subtitle=${encodeURIComponent(description)}`;
 
   return {
     title,
