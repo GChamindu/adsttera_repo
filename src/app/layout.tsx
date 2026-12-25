@@ -9,8 +9,17 @@ import Link from "next/link";
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = getSettings();
-  const photos = await getExternalAlbumPhotos(false, 1).catch(() => []);
-  const featured = photos[0];
+  let featured: { title?: string; caption?: string; url?: string } | undefined;
+  try {
+    const photos = await Promise.race([
+      getExternalAlbumPhotos(false, 1),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 1800)),
+    ]);
+    featured = photos[0];
+  } catch {
+    featured = undefined;
+  }
+
   const title = featured?.title
     ? `${featured.title} | ${settings.siteName}`
     : `${settings.siteName} — Exclusive Sri Lankan & Global Gallery & Videos`;

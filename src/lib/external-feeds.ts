@@ -1,9 +1,6 @@
-import fs from "node:fs";
-import path from "node:path";
+import { readDataJson, writeDataJson } from "./safe-storage";
 import type { MediaItem } from "./types";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const CACHE_FILE = path.join(DATA_DIR, "feed-cache.json");
 const CACHE_TTL_MS = 20 * 60 * 1000; // 20 minutes
 const FETCH_TIMEOUT_MS = 7000;
 
@@ -96,23 +93,11 @@ const memoryCache: DiskCache = {
 };
 
 function readDiskCache(): DiskCache {
-  try {
-    if (!fs.existsSync(CACHE_FILE)) return {};
-    return JSON.parse(fs.readFileSync(CACHE_FILE, "utf-8")) || {};
-  } catch {
-    return {};
-  }
+  return readDataJson<DiskCache>("feed-cache.json", {});
 }
 
 function writeDiskCache(next: DiskCache): void {
-  try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
-    fs.writeFileSync(CACHE_FILE, JSON.stringify(next));
-  } catch {
-    // non-fatal
-  }
+  writeDataJson("feed-cache.json", next);
 }
 
 async function fetchWithTimeout(url: string, headers: Record<string, string> = {}): Promise<Response> {

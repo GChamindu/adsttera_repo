@@ -1,11 +1,7 @@
 import crypto from "node:crypto";
-import fs from "node:fs";
-import path from "node:path";
 import { getSettings } from "./media-registry";
+import { readDataJson, writeDataJson } from "./safe-storage";
 import type { ReferralStats } from "./types";
-
-const DATA_DIR = path.join(process.cwd(), "data");
-const REFERRALS_FILE = path.join(DATA_DIR, "referrals.json");
 
 interface ReferralRecord {
   code: string;
@@ -15,24 +11,11 @@ interface ReferralRecord {
 }
 
 function readReferrals(): Record<string, ReferralRecord> {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(REFERRALS_FILE)) {
-    return {};
-  }
-  try {
-    return JSON.parse(fs.readFileSync(REFERRALS_FILE, "utf-8")) || {};
-  } catch {
-    return {};
-  }
+  return readDataJson<Record<string, ReferralRecord>>("referrals.json", {});
 }
 
 function writeReferrals(data: Record<string, ReferralRecord>): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  fs.writeFileSync(REFERRALS_FILE, JSON.stringify(data, null, 2));
+  writeDataJson("referrals.json", data);
 }
 
 export function getOrCreateReferralCode(visitorId: string): string {

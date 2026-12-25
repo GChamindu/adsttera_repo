@@ -4,8 +4,17 @@ import { getExternalVideos } from "@/lib/external-feeds";
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = getSettings();
-  const videos = await getExternalVideos(false, 1).catch(() => []);
-  const featured = videos[0];
+  let featured: { title?: string; duration?: string; thumbnailUrl?: string } | undefined;
+  try {
+    const videos = await Promise.race([
+      getExternalVideos(false, 1),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 1800)),
+    ]);
+    featured = videos[0];
+  } catch {
+    featured = undefined;
+  }
+
   const title = featured?.title
     ? `${featured.title} | ${settings.siteName} Videos`
     : `Trending Videos | ${settings.siteName}`;

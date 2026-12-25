@@ -1,12 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
+import { readDataJson, writeDataJson } from "./safe-storage";
 import type { MediaItem, MediaType, SiteSettings } from "./types";
 
 const ROOT = process.cwd();
-const DATA_DIR = path.join(ROOT, "data");
-const REGISTRY_FILE = path.join(DATA_DIR, "registry.json");
-const SETTINGS_FILE = path.join(DATA_DIR, "settings.json");
-const EXTERNAL_FILE = path.join(DATA_DIR, "external.json");
 
 const IMAGE_EXTS = new Set([".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif", ".svg"]);
 const VIDEO_EXTS = new Set([".mp4", ".webm", ".mov"]);
@@ -29,69 +26,41 @@ const DEFAULT_SETTINGS: SiteSettings = {
   },
 };
 
-function ensureDataDir(): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-}
-
 export function getSettings(): SiteSettings {
-  ensureDataDir();
-  if (!fs.existsSync(SETTINGS_FILE)) {
-    fs.writeFileSync(SETTINGS_FILE, JSON.stringify(DEFAULT_SETTINGS, null, 2));
-    return DEFAULT_SETTINGS;
-  }
-  try {
-    const raw = JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf-8"));
-    return {
-      ...DEFAULT_SETTINGS,
-      ...raw,
-      adsterra: { ...DEFAULT_SETTINGS.adsterra, ...(raw.adsterra ?? {}) },
-    };
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
+  const raw = readDataJson<Partial<SiteSettings>>("settings.json", DEFAULT_SETTINGS);
+  return {
+    ...DEFAULT_SETTINGS,
+    ...raw,
+    adsterra: { ...DEFAULT_SETTINGS.adsterra, ...(raw.adsterra ?? {}) },
+  };
 }
 
 export function saveSettings(next: Partial<SiteSettings>): SiteSettings {
+  const current = getSettings();
   const merged = {
-    ...getSettings(),
+    ...current,
     ...next,
-    adsterra: { ...getSettings().adsterra, ...(next.adsterra ?? {}) },
+    adsterra: { ...current.adsterra, ...(next.adsterra ?? {}) },
   };
-  ensureDataDir();
-  fs.writeFileSync(SETTINGS_FILE, JSON.stringify(merged, null, 2));
+  writeDataJson("settings.json", merged);
   return merged;
 }
 
 function readRegistry(): MediaItem[] {
-  ensureDataDir();
-  if (!fs.existsSync(REGISTRY_FILE)) {
-    return [];
-  }
-  try {
-    const data = JSON.parse(fs.readFileSync(REGISTRY_FILE, "utf-8"));
-    return Array.isArray(data) ? data : [];
-  } catch {
-    return [];
-  }
+  const data = readDataJson<MediaItem[]>("registry.json", []);
+  return Array.isArray(data) ? data : [];
 }
 
 function writeRegistry(items: MediaItem[]): void {
-  ensureDataDir();
-  fs.writeFileSync(REGISTRY_FILE, JSON.stringify(items, null, 2));
+  writeDataJson("registry.json", items);
 }
 
 function readExternalUrls(): Array<{ title?: string; url: string; category?: string; caption?: string }> {
-  if (!fs.existsSync(EXTERNAL_FILE)) {
-    return [];
-  }
-  try {
-    const data = JSON.parse(fs.readFileSync(EXTERNAL_FILE, "utf-8"));
-    return Array.isArray(data) ? data : [];
-  } catch {
-    return [];
-  }
+  const data = readDataJson<Array<{ title?: string; url: string; category?: string; caption?: string }>>(
+    "external.json",
+    []
+  );
+  return Array.isArray(data) ? data : [];
 }
 
 function scanFolder(dirPath: string, urlPrefix: string, type: MediaType, allowedExts: Set<string>): MediaItem[] {

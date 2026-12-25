@@ -4,8 +4,17 @@ import { getLiveCamStreams } from "@/lib/external-feeds";
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = getSettings();
-  const streams = await getLiveCamStreams("all", 6, 1).catch(() => []);
-  const featured = streams[0];
+  let featured: { countryFlag?: string; username?: string; viewersCount?: number; thumbUrl?: string } | undefined;
+  try {
+    const streams = await Promise.race([
+      getLiveCamStreams("all", 6, 1),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 1800)),
+    ]);
+    featured = streams[0];
+  } catch {
+    featured = undefined;
+  }
+
   const title = featured
     ? `${featured.countryFlag} ${featured.username} is Live Now | ${settings.siteName}`
     : `Live Cam Girls | ${settings.siteName}`;
