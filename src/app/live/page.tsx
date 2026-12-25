@@ -7,7 +7,6 @@ import type { SiteSettings } from "@/lib/types";
 import type { LiveStreamItem } from "@/lib/external-feeds";
 import { AdSlot } from "@/components/AdSlot";
 import { AdPlacement } from "@/components/advertising/AdPlacement";
-import { showSiteAlert } from "@/components/GlobalAlert";
 
 interface LiveCategoryOption {
   key: string;
@@ -98,14 +97,7 @@ export default function LiveVideosPage() {
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              onClick={() => {
-                fetchStreams(activeCategory, 1, false);
-                showSiteAlert({
-                  title: "Live Cams Shuffled!",
-                  message: "Showing a new random lineup of live cam streams.",
-                  showSponsorButton: true,
-                });
-              }}
+              onClick={() => fetchStreams(activeCategory, 1, false)}
               className="px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
             >
               <Shuffle className="w-4 h-4" />
@@ -168,14 +160,7 @@ export default function LiveVideosPage() {
                 loop
                 muted
                 playsInline
-                onClick={() => {
-                  setActiveStream(stream);
-                  showSiteAlert({
-                    title: `${stream.countryFlag} ${stream.username}`,
-                    message: "Live stream opened! Tap VIP Partner for more live cams.",
-                    showSponsorButton: true,
-                  });
-                }}
+                onClick={() => setActiveStream(stream)}
                 className="w-full h-full object-cover cursor-pointer group-hover:scale-105 transition-transform duration-300"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#130226]/90 via-transparent to-[#130226]/40 pointer-events-none" />

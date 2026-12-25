@@ -6,7 +6,6 @@ import type { MediaItem, ReferralStats, SiteSettings } from "@/lib/types";
 import { AdSlot } from "@/components/AdSlot";
 import { AdPlacement } from "@/components/advertising/AdPlacement";
 import { LOCAL_SHARE_BATCHES_KEY, WhatsAppUnlockModal } from "@/components/WhatsAppUnlockModal";
-import { showSiteAlert } from "@/components/GlobalAlert";
 
 function isIframeSource(item: MediaItem): boolean {
   const target = item.embedUrl || item.url;
@@ -133,11 +132,6 @@ export default function VideosPage() {
     } else {
       setInlinePlayingId(item.id);
     }
-    showSiteAlert({
-      title: "Now Playing",
-      message: item.title,
-      showSponsorButton: true,
-    });
   }
 
   function openTheater(idx: number) {
@@ -150,11 +144,6 @@ export default function VideosPage() {
     const item = items[idx];
     if (item) {
       trackView(item);
-      showSiteAlert({
-        title: "Theater Mode",
-        message: item.title,
-        showSponsorButton: true,
-      });
     }
   }
 
@@ -185,11 +174,6 @@ export default function VideosPage() {
               onClick={() => {
                 setPage(1);
                 loadVideos(activeCategory, 1, false, true);
-                showSiteAlert({
-                  title: "Videos Shuffled!",
-                  message: "Fresh random videos are ready to watch right here.",
-                  showSponsorButton: true,
-                });
               }}
               disabled={shuffling}
               className="px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-60"
@@ -384,14 +368,7 @@ export default function VideosPage() {
             <h2 className="font-bold text-sm sm:text-base truncate pr-4">{activeVideo.title}</h2>
             <button
               type="button"
-              onClick={() => {
-                setPlayerIndex(null);
-                showSiteAlert({
-                  title: "Want More HD Videos?",
-                  message: "Share with friends to unlock +10 more videos or visit our VIP Partner.",
-                  showSponsorButton: true,
-                });
-              }}
+              onClick={() => setPlayerIndex(null)}
               className="w-11 h-11 rounded-full bg-white/20 hover:bg-[#FF1493] flex items-center justify-center shrink-0 shadow-lg"
               aria-label="Close video player"
             >

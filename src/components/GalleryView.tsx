@@ -6,7 +6,6 @@ import type { MediaItem, ReferralStats, SiteSettings } from "@/lib/types";
 import { AdSlot } from "./AdSlot";
 import { AdPlacement } from "./advertising/AdPlacement";
 import { LOCAL_SHARE_BATCHES_KEY, WhatsAppUnlockModal } from "./WhatsAppUnlockModal";
-import { showSiteAlert } from "./GlobalAlert";
 
 export function GalleryView({ initialRef }: { initialRef?: string }) {
   const [items, setItems] = useState<MediaItem[]>([]);
@@ -117,11 +116,6 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: item.id }),
       }).catch(() => {});
-      showSiteAlert({
-        title: item.title || "Photo Opened",
-        message: "Enjoy full-screen viewing, or check out our VIP Partner.",
-        showSponsorButton: true,
-      });
     }
   }
 
@@ -170,11 +164,6 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
               onClick={() => {
                 setPage(1);
                 loadGallery(activeCategory, 1, false, true);
-                showSiteAlert({
-                  title: "Gallery Shuffled!",
-                  message: "Loaded a fresh random mix of photos for you.",
-                  showSponsorButton: true,
-                });
               }}
               disabled={shuffling}
               className="px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-60"
@@ -321,14 +310,7 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
             </span>
             <button
               type="button"
-              onClick={() => {
-                setLightboxIndex(null);
-                showSiteAlert({
-                  title: "Want More Exclusive Photos?",
-                  message: "Share with friends to unlock +10 more photos or visit our VIP Partner.",
-                  showSponsorButton: true,
-                });
-              }}
+              onClick={() => setLightboxIndex(null)}
               className="w-11 h-11 rounded-full bg-white/20 hover:bg-[#FF1493] flex items-center justify-center transition-colors shadow-lg"
               aria-label="Close lightbox"
             >
