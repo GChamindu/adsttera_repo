@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Bell, ExternalLink, X } from "lucide-react";
+import { openSponsorLink } from "@/lib/sponsor-action";
 
 export interface SiteAlertOptions {
   title: string;
@@ -86,16 +87,17 @@ export function GlobalAlertHost({ directLinkUrl }: { directLinkUrl?: string }) {
 
           <div className="flex flex-col gap-2">
             {ctaHref ? (
-              <a
-                href={ctaHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => setAlert(null)}
+              <button
+                type="button"
+                onClick={() => {
+                  openSponsorLink(ctaHref);
+                  setAlert(null);
+                }}
                 className="w-full py-2.5 rounded-2xl cta-gradient text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-lg"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span>{ctaLabel}</span>
-              </a>
+              </button>
             ) : null}
 
             <button
