@@ -100,6 +100,45 @@ function writeDiskCache(next: DiskCache): void {
   writeDataJson("feed-cache.json", next);
 }
 
+/**
+ * Searches all cached batches (memory + disk) for a specific photo or video by ID.
+ * Ensures share links (/s/[slug]) resolve the exact item even from page 2+.
+ */
+export function findCachedMediaById(id: string, type?: "photo" | "video"): MediaItem | undefined {
+  if (!id) return undefined;
+
+  const searchMap = (map?: Record<string, CacheEntry<MediaItem>>): MediaItem | undefined => {
+    if (!map) return undefined;
+    for (const entry of Object.values(map)) {
+      if (!entry || !Array.isArray(entry.items)) continue;
+      const found = entry.items.find((item) => item.id === id);
+      if (found) return found;
+    }
+    return undefined;
+  };
+
+  if (type !== "video") {
+    const memPhoto = searchMap(memoryCache.photos);
+    if (memPhoto) return memPhoto;
+  }
+  if (type !== "photo") {
+    const memVideo = searchMap(memoryCache.videos);
+    if (memVideo) return memVideo;
+  }
+
+  const disk = readDiskCache();
+  if (type !== "video") {
+    const diskPhoto = searchMap(disk.photos);
+    if (diskPhoto) return diskPhoto;
+  }
+  if (type !== "photo") {
+    const diskVideo = searchMap(disk.videos);
+    if (diskVideo) return diskVideo;
+  }
+
+  return undefined;
+}
+
 async function fetchWithTimeout(url: string, headers: Record<string, string> = {}): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);

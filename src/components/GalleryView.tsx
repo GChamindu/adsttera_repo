@@ -108,14 +108,14 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
 
   function openImage(idx: number) {
     if (idx >= unlockedLimit) {
-      const clicked = items[idx] || null;
+      const clicked = validItems[idx] || validItems[unlockedLimit] || validItems[0] || null;
       setLockedShareItem(clicked);
       trackSiteInteraction({ action: "unlock_modal_open", section: "gallery", itemId: clicked?.id });
       setUnlockOpen(true);
       return;
     }
     setLightboxIndex(idx);
-    const item = items[idx];
+    const item = validItems[idx];
     if (item) {
       trackSiteInteraction({ action: "image_open", section: "gallery", itemId: item.id, label: item.title });
       fetch("/api/media", {
@@ -193,6 +193,7 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
                 <button
                   type="button"
                   onClick={() => {
+                    setLockedShareItem(validItems[unlockedLimit] || validItems[0] || null);
                     trackSiteInteraction({ action: "unlock_modal_open", section: "gallery", label: "hero_unlock_btn" });
                     setUnlockOpen(true);
                   }}
@@ -347,7 +348,7 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
             <button
               type="button"
               onClick={() => {
-                setLockedShareItem(items[unlockedLimit] || items[0] || null);
+                setLockedShareItem(validItems[unlockedLimit] || validItems[0] || null);
                 trackSiteInteraction({ action: "unlock_modal_open", section: "gallery", label: "boundary_share_btn" });
                 setUnlockOpen(true);
               }}
@@ -461,10 +462,10 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
         stats={stats}
         directLinkUrl={settings?.adsterra.enabled ? settings.adsterra.directLinkUrl : undefined}
         shareContext={{
-          id: lockedShareItem?.id || activeItem?.id || items[0]?.id,
+          id: lockedShareItem?.id || activeItem?.id || validItems[unlockedLimit]?.id || validItems[0]?.id,
           type: "gallery",
-          title: lockedShareItem?.title || activeItem?.title || items[0]?.title,
-          imageUrl: lockedShareItem?.url || activeItem?.url || items[0]?.url,
+          title: lockedShareItem?.title || activeItem?.title || validItems[unlockedLimit]?.title || validItems[0]?.title,
+          imageUrl: lockedShareItem?.url || activeItem?.url || validItems[unlockedLimit]?.url || validItems[0]?.url,
         }}
         onUnlocked={(next) => {
           setStats(next);

@@ -1,33 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { headers } from "next/headers";
 import Script from "next/script";
 import "./globals.css";
 import { Navbar } from "@/components/Navbar";
 import { getSettings } from "@/lib/media-registry";
 import { getExternalAlbumPhotos } from "@/lib/external-feeds";
+import { getSiteBaseUrl } from "@/lib/site-url";
 import { AdSlot } from "@/components/AdSlot";
 import Link from "next/link";
-
-async function getSiteBaseUrl(): Promise<URL> {
-  try {
-    const h = await headers();
-    const host = h.get("x-forwarded-host") || h.get("host");
-    const proto = h.get("x-forwarded-proto") || (host?.includes("localhost") ? "http" : "https");
-    if (host) {
-      return new URL(`${proto}://${host}`);
-    }
-  } catch {
-    // fallback during static build
-  }
-  const fallback =
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    (process.env.VERCEL_PROJECT_PRODUCTION_URL
-      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-      : process.env.VERCEL_URL
-      ? `https://${process.env.VERCEL_URL}`
-      : "http://localhost:3001");
-  return new URL(fallback);
-}
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = getSettings();
@@ -66,9 +45,19 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       title,
       description,
+      url: baseUrl.toString(),
       type: "website",
       siteName: settings.siteName,
-      images: [{ url: ogImage, width: 1200, height: 630, type: "image/png", alt: title }],
+      images: [
+        {
+          url: ogImage,
+          secureUrl: ogImage.startsWith("https://") ? ogImage : undefined,
+          width: 1200,
+          height: 630,
+          type: "image/jpeg",
+          alt: title,
+        },
+      ],
     },
     twitter: {
       card: "summary_large_image",

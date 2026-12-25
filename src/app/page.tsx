@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { GalleryView } from "@/components/GalleryView";
-import { getSettings } from "@/lib/media-registry";
-import { getExternalAlbumPhotos, getExternalVideos } from "@/lib/external-feeds";
+import { getSettings, syncAndListMedia } from "@/lib/media-registry";
+import { findCachedMediaById, getExternalAlbumPhotos, getExternalVideos } from "@/lib/external-feeds";
+import { getSiteBaseUrl } from "@/lib/site-url";
 
 export async function generateMetadata({
   searchParams,
@@ -17,43 +18,64 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const params = await searchParams;
   const settings = getSettings();
+  const baseUrl = await getSiteBaseUrl();
 
-  let featuredImg = params.img && /^https?:\/\//i.test(params.img) ? params.img : undefined;
+  let featuredImg =
+    params.img && (/^https?:\/\//i.test(params.img) || params.img.startsWith("/media/"))
+      ? params.img
+      : undefined;
   let featuredTitle = params.title;
   let featuredDesc = params.desc;
 
   if (!featuredImg && params.v) {
-    try {
-      const videos = await Promise.race([
-        getExternalVideos(false, 1),
-        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 1500)),
-      ]);
-      const match = videos.find((v) => v.id === `ph:${params.v}`) || videos[0];
-      if (match) {
-        featuredImg = match.thumbnailUrl;
-        featuredTitle = featuredTitle || match.title;
-        featuredDesc = featuredDesc || `${match.category} • ${match.duration || "HD Video"}`;
+    const vidId = `ph:${params.v}`;
+    const cached = findCachedMediaById(vidId, "video") || syncAndListMedia("video").find((v) => v.id === vidId);
+    if (cached) {
+      featuredImg = cached.thumbnailUrl;
+      featuredTitle = featuredTitle || cached.title;
+      featuredDesc = featuredDesc || `${cached.category} • ${cached.duration || "HD Video"}`;
+    } else {
+      try {
+        const videos = await Promise.race([
+          getExternalVideos(false, 1),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 1500)),
+        ]);
+        const match = videos.find((v) => v.id === vidId) || videos[0];
+        if (match) {
+          featuredImg = match.thumbnailUrl;
+          featuredTitle = featuredTitle || match.title;
+          featuredDesc = featuredDesc || `${match.category} • ${match.duration || "HD Video"}`;
+        }
+      } catch {
+        // fallback below
       }
-    } catch {
-      // fallback below
     }
   }
 
   if (!featuredImg) {
-    try {
-      const photos = await Promise.race([
-        getExternalAlbumPhotos(false, 1),
-        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 1500)),
-      ]);
-      const targetId = params.p ? `ph-album:${params.p.replace("-", ":")}` : null;
-      const match = (targetId ? photos.find((p) => p.id === targetId) : undefined) || photos[0];
-      if (match) {
-        featuredImg = match.url;
-        featuredTitle = featuredTitle || match.title;
-        featuredDesc = featuredDesc || match.caption;
+    const targetId = params.p ? `ph-album:${params.p.replace("-", ":")}` : null;
+    const cached = targetId
+      ? findCachedMediaById(targetId, "photo") || syncAndListMedia("gallery").find((p) => p.id === targetId)
+      : undefined;
+    if (cached) {
+      featuredImg = cached.url;
+      featuredTitle = featuredTitle || cached.title;
+      featuredDesc = featuredDesc || cached.caption;
+    } else {
+      try {
+        const photos = await Promise.race([
+          getExternalAlbumPhotos(false, 1),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 1500)),
+        ]);
+        const match = (targetId ? photos.find((p) => p.id === targetId) : undefined) || photos[0];
+        if (match) {
+          featuredImg = match.url;
+          featuredTitle = featuredTitle || match.title;
+          featuredDesc = featuredDesc || match.caption;
+        }
+      } catch {
+        // use defaults
       }
-    } catch {
-      // use defaults
     }
   }
 
@@ -63,9 +85,12 @@ export async function generateMetadata({
   const description = (
     featuredDesc || "Unlock exclusive photos, trending HD videos & live 1-on-1 cams. Share to unlock +10!"
   ).slice(0, 155);
-  const ogImage = `/api/og?title=${encodeURIComponent(title)}&subtitle=${encodeURIComponent(
-    description
-  )}${featuredImg ? `&img=${encodeURIComponent(featuredImg)}` : ""}`;
+  const ogImage = new URL(
+    `/api/og?title=${encodeURIComponent(title)}&subtitle=${encodeURIComponent(description)}${
+      featuredImg ? `&img=${encodeURIComponent(featuredImg)}` : ""
+    }`,
+    baseUrl
+  ).toString();
 
   return {
     title,
@@ -73,9 +98,19 @@ export async function generateMetadata({
     openGraph: {
       title,
       description,
+      url: baseUrl.toString(),
       type: "website",
       siteName: settings.siteName,
-      images: [{ url: ogImage, width: 1200, height: 630, type: "image/png", alt: title }],
+      images: [
+        {
+          url: ogImage,
+          secureUrl: ogImage.startsWith("https://") ? ogImage : undefined,
+          width: 1200,
+          height: 630,
+          type: "image/jpeg",
+          alt: title,
+        },
+      ],
     },
     twitter: {
       card: "summary_large_image",

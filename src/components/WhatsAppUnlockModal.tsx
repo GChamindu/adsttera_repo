@@ -36,18 +36,25 @@ export function WhatsAppUnlockModal({
     .replace(/^-+|-+$/g, "")
     .slice(0, 42) || "exclusive-vip";
 
-  let sharePath = "/";
+  let sharePath = `/s/${slugBase}`;
+  let needsExplicitImageParam = true;
   if (shareContext?.id?.startsWith("ph:")) {
     sharePath = `/s/${slugBase}-v${shareContext.id.slice(3)}`;
+    needsExplicitImageParam = false;
   } else if (shareContext?.id?.startsWith("ph-album:")) {
     sharePath = `/s/${slugBase}-p${shareContext.id.slice(9).replace(":", "-")}`;
+    needsExplicitImageParam = false;
   }
 
   const urlObj = new URL(sharePath, origin || "https://example.com");
   if (stats?.code) urlObj.searchParams.set("ref", stats.code);
+  if (needsExplicitImageParam) {
+    if (shareContext?.type) urlObj.searchParams.set("type", shareContext.type);
+    if (shareContext?.imageUrl) urlObj.searchParams.set("img", shareContext.imageUrl);
+  }
   const referralUrl = origin ? urlObj.toString() : "";
 
-  const shareText = `🔥 Exclusive Sri Lankan & Global Photos + HD Videos! Join now via my VIP link and unlock +10 bonus items: ${referralUrl}`;
+  const shareText = `🔥 Exclusive Sri Lankan & Global Photos + HD Videos! Join now via my VIP link and unlock +10 bonus items:\n${referralUrl}`;
   const waHref = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
   const tgHref = `https://t.me/share/url?url=${encodeURIComponent(referralUrl)}&text=${encodeURIComponent(
     shareText

@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { getSettings } from "@/lib/media-registry";
 import { getExternalVideos } from "@/lib/external-feeds";
+import { getSiteBaseUrl } from "@/lib/site-url";
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = getSettings();
+  const baseUrl = await getSiteBaseUrl();
   let featured: { title?: string; duration?: string; thumbnailUrl?: string } | undefined;
   try {
     const videos = await Promise.race([
@@ -23,9 +25,12 @@ export async function generateMetadata(): Promise<Metadata> {
       ? `Watch "${featured.title}" (${featured.duration || "HD"}) and 150+ trending videos on ${settings.logoText}.`
       : `Watch trending HD videos and unlock +10 more by sharing with friends.`
   ).slice(0, 155);
-  const ogImage = `/api/og?title=${encodeURIComponent(title)}&subtitle=${encodeURIComponent(
-    description
-  )}${featured?.thumbnailUrl ? `&img=${encodeURIComponent(featured.thumbnailUrl)}` : ""}`;
+  const ogImage = new URL(
+    `/api/og?title=${encodeURIComponent(title)}&subtitle=${encodeURIComponent(description)}${
+      featured?.thumbnailUrl ? `&img=${encodeURIComponent(featured.thumbnailUrl)}` : ""
+    }`,
+    baseUrl
+  ).toString();
 
   return {
     title,
@@ -33,9 +38,19 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       title,
       description,
-      type: "video.other",
+      url: new URL("/videos", baseUrl).toString(),
+      type: "website",
       siteName: settings.siteName,
-      images: [{ url: ogImage, width: 1200, height: 630, alt: title }],
+      images: [
+        {
+          url: ogImage,
+          secureUrl: ogImage.startsWith("https://") ? ogImage : undefined,
+          width: 1200,
+          height: 630,
+          type: "image/jpeg",
+          alt: title,
+        },
+      ],
     },
     twitter: {
       card: "summary_large_image",
@@ -49,4 +64,3 @@ export async function generateMetadata(): Promise<Metadata> {
 export default function VideosLayout({ children }: { children: React.ReactNode }) {
   return children;
 }
-
