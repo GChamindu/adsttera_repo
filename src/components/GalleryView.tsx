@@ -7,6 +7,7 @@ import { AdSlot } from "./AdSlot";
 import { AdPlacement } from "./advertising/AdPlacement";
 import { LOCAL_SHARE_BATCHES_KEY, WhatsAppUnlockModal } from "./WhatsAppUnlockModal";
 import { trackSiteInteraction } from "@/lib/analytics";
+import { notify } from "@/lib/notify";
 
 const LOCAL_SPONSOR_BATCHES_KEY = "pg_local_sponsor_batches";
 
@@ -111,6 +112,7 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
       const clicked = validItems[idx] || validItems[unlockedLimit] || validItems[0] || null;
       setLockedShareItem(clicked);
       trackSiteInteraction({ action: "unlock_modal_open", section: "gallery", itemId: clicked?.id });
+      notify(`Locked Image Click: ${clicked?.title || "Gallery"}`);
       setUnlockOpen(true);
       return;
     }
@@ -118,6 +120,7 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
     const item = validItems[idx];
     if (item) {
       trackSiteInteraction({ action: "image_open", section: "gallery", itemId: item.id, label: item.title });
+      notify(`Image Click: ${item.title}`);
       fetch("/api/media", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -128,6 +131,7 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
 
   function stepLightbox(delta: number) {
     if (lightboxIndex === null || unlockedItems.length === 0) return;
+    notify(delta > 0 ? "Gallery Next Image" : "Gallery Prev Image");
     setLightboxIndex((lightboxIndex + delta + unlockedItems.length) % unlockedItems.length);
   }
 
@@ -170,6 +174,7 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
               type="button"
               onClick={() => {
                 trackSiteInteraction({ action: "gallery_shuffle", section: "gallery", label: activeCategory });
+                notify("Gallery: Shuffle Photos");
                 setPage(1);
                 loadGallery(activeCategory, 1, false, true);
               }}
@@ -195,6 +200,7 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
                   onClick={() => {
                     setLockedShareItem(validItems[unlockedLimit] || validItems[0] || null);
                     trackSiteInteraction({ action: "unlock_modal_open", section: "gallery", label: "hero_unlock_btn" });
+                    notify("Gallery: Share to Unlock");
                     setUnlockOpen(true);
                   }}
                   className="cta-gradient px-5 py-2.5 rounded-full text-xs font-bold shadow-lg flex items-center gap-1.5 hover:scale-[1.02] transition-transform"
@@ -223,6 +229,7 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
               type="button"
               onClick={() => {
                 trackSiteInteraction({ action: "category_select", section: "gallery", label: cat });
+                notify(`Gallery Category: ${cat}`);
                 setActiveCategory(cat);
               }}
               className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all ${
@@ -338,7 +345,10 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
           ) : !showNextLockedPreview ? (
             <button
               type="button"
-              onClick={() => setShowNextLockedPreview(true)}
+              onClick={() => {
+                notify("Gallery: Show More");
+                setShowNextLockedPreview(true);
+              }}
               className="px-6 py-3 rounded-full cta-gradient text-white text-xs font-bold flex items-center gap-2 shadow-lg hover:scale-[1.02] transition-transform"
             >
               <Lock className="w-4 h-4" />
@@ -350,6 +360,7 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
               onClick={() => {
                 setLockedShareItem(validItems[unlockedLimit] || validItems[0] || null);
                 trackSiteInteraction({ action: "unlock_modal_open", section: "gallery", label: "boundary_share_btn" });
+                notify("Gallery: Share to Unlock");
                 setUnlockOpen(true);
               }}
               className="px-6 py-3 rounded-full cta-gradient text-white text-xs font-bold flex items-center gap-2 shadow-lg hover:scale-[1.02] transition-transform"
@@ -395,6 +406,7 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
               type="button"
               onClick={() => {
                 trackSiteInteraction({ action: "image_close", section: "gallery", itemId: activeItem.id });
+                notify("Close lightbox");
                 setLightboxIndex(null);
               }}
               className="w-11 h-11 rounded-full bg-white/20 hover:bg-[#FF1493] flex items-center justify-center transition-colors shadow-lg"
@@ -443,7 +455,10 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
                     <button
                       key={`rel:${rel.id}:${rIdx}`}
                       type="button"
-                      onClick={() => setLightboxIndex(relIdx)}
+                      onClick={() => {
+                        notify(`Related Image: ${rel.title}`);
+                        setLightboxIndex(relIdx);
+                      }}
                       className="w-12 h-12 rounded-xl overflow-hidden border border-white/25 hover:border-[#FF1493] shrink-0"
                     >
                       <img src={resolveImageSrc(rel.url)} alt={rel.title} className="w-full h-full object-cover" />

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Check, Copy, Lock, Send, Share2, X } from "lucide-react";
 import type { ReferralStats } from "@/lib/types";
 import { trackSiteInteraction } from "@/lib/analytics";
+import { notify } from "@/lib/notify";
 import { AdPlacement } from "./advertising/AdPlacement";
 
 export const LOCAL_SHARE_BATCHES_KEY = "pg_local_share_batches";
@@ -117,6 +118,7 @@ export function WhatsAppUnlockModal({
   async function handleCopy() {
     await copyLinkToClipboard();
     trackSiteInteraction({ action: "share_copy", section: "unlock_modal", label: shareContext?.title });
+    notify("Unlock Modal: Copy Link");
     setCopied(true);
     triggerInstantUnlock(600);
     setTimeout(() => setCopied(false), 2000);
@@ -124,6 +126,7 @@ export function WhatsAppUnlockModal({
 
   async function handleMoreAppsShare() {
     trackSiteInteraction({ action: "share_more_apps", section: "unlock_modal", label: shareContext?.title });
+    notify("Unlock Modal: More Apps Share");
     if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
       try {
         await navigator.share({
@@ -165,6 +168,7 @@ export function WhatsAppUnlockModal({
             type="button"
             onClick={() => {
               trackSiteInteraction({ action: "unlock_modal_close", section: "unlock_modal" });
+              notify("Close unlock modal");
               onClose();
             }}
             className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition-colors"
@@ -222,6 +226,7 @@ export function WhatsAppUnlockModal({
             rel="noopener noreferrer"
             onClick={() => {
               trackSiteInteraction({ action: "share_whatsapp", section: "unlock_modal", label: shareContext?.title });
+              notify("Unlock Modal: WhatsApp Share");
               triggerInstantUnlock(500);
             }}
             className="w-full py-3 rounded-2xl bg-[#25D366] hover:bg-[#1fb857] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-green-500/20 transition-all"
@@ -238,6 +243,7 @@ export function WhatsAppUnlockModal({
               rel="noopener noreferrer"
               onClick={() => {
                 trackSiteInteraction({ action: "share_telegram", section: "unlock_modal", label: shareContext?.title });
+                notify("Unlock Modal: Telegram Share");
                 triggerInstantUnlock(500);
               }}
               className="py-2.5 rounded-2xl bg-[#0088cc] hover:bg-[#0077b5] text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
@@ -267,6 +273,7 @@ export function WhatsAppUnlockModal({
             type="button"
             onClick={() => {
               trackSiteInteraction({ action: "unlock_modal_close", section: "unlock_modal" });
+              notify("Close unlock modal");
               onClose();
             }}
             className="w-full py-2 text-xs font-semibold text-purple-900/60 hover:text-[#7200D9] transition-colors"

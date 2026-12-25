@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Film, Images, Info, PhoneCall, Radio, Shield } from "lucide-react";
 import { trackSiteInteraction } from "@/lib/analytics";
+import { notify } from "@/lib/notify";
 import { AdPlacement } from "@/components/advertising/AdPlacement";
 
 export function Navbar({ logoText, directLinkUrl }: { logoText: string; directLinkUrl?: string }) {
@@ -29,7 +30,11 @@ export function Navbar({ logoText, directLinkUrl }: { logoText: string; directLi
       {/* Desktop & Tablet Top Navigation */}
       <header className="sticky top-0 z-40 brand-gradient text-white shadow-lg">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5 font-extrabold text-xl tracking-tight">
+          <Link
+            href="/"
+            onClick={() => notify("Navbar: Logo")}
+            className="flex items-center gap-2.5 font-extrabold text-xl tracking-tight"
+          >
             <span className="w-9 h-9 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shadow-inner">
               <Images className="w-5 h-5 text-[#FF1493]" />
             </span>
@@ -43,7 +48,10 @@ export function Navbar({ logoText, directLinkUrl }: { logoText: string; directLi
                 <Link
                   key={href}
                   href={href}
-                  onClick={() => trackSiteInteraction({ action: "nav_click", section: "navbar", label })}
+                  onClick={() => {
+                    trackSiteInteraction({ action: "nav_click", section: "navbar", label });
+                    notify(`Navbar: ${label}`);
+                  }}
                   className={`px-4 py-2 rounded-full text-sm font-semibold flex items-center gap-2 transition-all ${
                     active
                       ? "bg-white text-[#7200D9] shadow-md"
@@ -64,6 +72,7 @@ export function Navbar({ logoText, directLinkUrl }: { logoText: string; directLi
             />
             <Link
               href="/admin"
+              onClick={() => notify("Navbar: Admin")}
               className="ml-2 p-2 rounded-full text-white/80 hover:text-white hover:bg-white/15 transition-colors"
               title="Admin Dashboard"
               aria-label="Admin Dashboard"
@@ -76,6 +85,7 @@ export function Navbar({ logoText, directLinkUrl }: { logoText: string; directLi
           <div className="flex md:hidden items-center gap-2">
             <Link
               href="/about"
+              onClick={() => notify("Navbar: Mobile About")}
               className="p-2 rounded-full text-white/90 hover:bg-white/15"
               aria-label="About"
             >
@@ -98,7 +108,10 @@ export function Navbar({ logoText, directLinkUrl }: { logoText: string; directLi
               <Link
                 key={href}
                 href={href}
-                onClick={() => trackSiteInteraction({ action: "nav_click", section: "navbar", label })}
+                onClick={() => {
+                  trackSiteInteraction({ action: "nav_click", section: "navbar", label });
+                  notify(`Mobile Footer: ${label}`);
+                }}
                 className={`flex flex-col items-center justify-center gap-1 text-xs font-semibold transition-colors ${
                   active ? "text-[#E600A9]" : "text-purple-950/65 hover:text-[#7200D9]"
                 }`}

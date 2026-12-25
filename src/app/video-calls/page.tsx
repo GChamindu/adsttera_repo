@@ -19,6 +19,7 @@ import type { LiveStreamItem } from "@/lib/external-feeds";
 import { AdSlot } from "@/components/AdSlot";
 import { AdPlacement } from "@/components/advertising/AdPlacement";
 import { trackSiteInteraction } from "@/lib/analytics";
+import { notify } from "@/lib/notify";
 
 type CallStage = "idle" | "incoming" | "active" | "busy" | "ended";
 
@@ -269,7 +270,10 @@ export default function VideoCallsPage() {
               </p>
               <button
                 type="button"
-                onClick={() => startCall(false)}
+                onClick={() => {
+                  notify("Video Calls: Start Call");
+                  startCall(false);
+                }}
                 disabled={streams.length === 0}
                 className="cta-gradient px-6 py-3 rounded-full text-sm font-bold shadow-xl hover:scale-105 transition-transform disabled:opacity-60"
               >
@@ -300,7 +304,10 @@ export default function VideoCallsPage() {
               <div className="flex items-center justify-center gap-6 pt-2">
                 <button
                   type="button"
-                  onClick={endCall}
+                  onClick={() => {
+                    notify("Video Calls: End Call");
+                    endCall();
+                  }}
                   className="w-14 h-14 rounded-full bg-red-500 hover:bg-red-600 flex items-center justify-center shadow-lg"
                   aria-label="Decline call"
                 >
@@ -308,7 +315,10 @@ export default function VideoCallsPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={answerCall}
+                  onClick={() => {
+                    notify("Video Calls: Answer Call");
+                    answerCall();
+                  }}
                   className="w-14 h-14 rounded-full bg-emerald-500 hover:bg-emerald-600 flex items-center justify-center shadow-lg animate-bounce"
                   aria-label="Answer call"
                 >
@@ -398,7 +408,10 @@ export default function VideoCallsPage() {
             {stage === "active" || stage === "busy" ? (
               <button
                 type="button"
-                onClick={endCall}
+                onClick={() => {
+                  notify("Video Calls: End Call");
+                  endCall();
+                }}
                 className="w-12 h-11 rounded-full bg-red-500 hover:bg-red-600 flex items-center justify-center shadow-lg"
                 aria-label="End call"
               >

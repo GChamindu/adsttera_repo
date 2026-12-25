@@ -7,6 +7,7 @@ import { AdSlot } from "@/components/AdSlot";
 import { AdPlacement } from "@/components/advertising/AdPlacement";
 import { WhatsAppUnlockModal } from "@/components/WhatsAppUnlockModal";
 import { trackSiteInteraction } from "@/lib/analytics";
+import { notify } from "@/lib/notify";
 
 function isIframeSource(item: MediaItem): boolean {
   const target = item.embedUrl || item.url;
@@ -127,12 +128,14 @@ export function VideosView({ initialRef }: { initialRef?: string }) {
       const clicked = items[idx] || null;
       setLockedShareItem(clicked);
       trackSiteInteraction({ action: "unlock_modal_open", section: "videos", itemId: clicked?.id });
+      notify(`Locked Video Click: ${clicked?.title || "Videos"}`);
       setUnlockOpen(true);
       return;
     }
     const item = items[idx];
     if (!item) return;
     trackSiteInteraction({ action: "video_play", section: "videos", itemId: item.id, label: item.title });
+    notify(`Video Click: ${item.title}`);
     trackView(item);
     // On mobile viewports, open the full-width Theater player so the embed fills the screen cleanly
     if (typeof window !== "undefined" && window.innerWidth < 768) {
@@ -147,6 +150,7 @@ export function VideosView({ initialRef }: { initialRef?: string }) {
     if (idx >= unlockedLimit) {
       const clicked = items[idx] || null;
       setLockedShareItem(clicked);
+      notify(`Locked Video Theater: ${clicked?.title || "Videos"}`);
       setUnlockOpen(true);
       return;
     }
@@ -155,12 +159,14 @@ export function VideosView({ initialRef }: { initialRef?: string }) {
     const item = items[idx];
     if (item) {
       trackSiteInteraction({ action: "video_theater", section: "videos", itemId: item.id, label: item.title });
+      notify(`Video Theater: ${item.title}`);
       trackView(item);
     }
   }
 
   function stepVideo(delta: number) {
     if (playerIndex === null || unlockedItems.length === 0) return;
+    notify(delta > 0 ? "Videos: Next" : "Videos: Prev");
     setPlayerIndex((playerIndex + delta + unlockedItems.length) % unlockedItems.length);
   }
 
@@ -185,6 +191,7 @@ export function VideosView({ initialRef }: { initialRef?: string }) {
               type="button"
               onClick={() => {
                 trackSiteInteraction({ action: "videos_shuffle", section: "videos", label: activeCategory });
+                notify("Videos: Shuffle Random");
                 setPage(1);
                 loadVideos(activeCategory, 1, false, true);
               }}
@@ -213,6 +220,7 @@ export function VideosView({ initialRef }: { initialRef?: string }) {
                   onClick={() => {
                     setLockedShareItem(items[unlockedLimit] || items[0] || null);
                     trackSiteInteraction({ action: "unlock_modal_open", section: "videos", label: "hero_unlock_btn" });
+                    notify("Videos: Share to Unlock");
                     setUnlockOpen(true);
                   }}
                   className="cta-gradient px-5 py-2.5 rounded-full text-xs font-bold shadow-lg flex items-center gap-1.5 hover:scale-[1.02] transition-transform"
@@ -240,6 +248,7 @@ export function VideosView({ initialRef }: { initialRef?: string }) {
               type="button"
               onClick={() => {
                 trackSiteInteraction({ action: "category_select", section: "videos", label: cat });
+                notify(`Videos Category: ${cat}`);
                 setActiveCategory(cat);
               }}
               className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all ${
@@ -430,7 +439,10 @@ export function VideosView({ initialRef }: { initialRef?: string }) {
           ) : !showNextLockedPreview ? (
             <button
               type="button"
-              onClick={() => setShowNextLockedPreview(true)}
+              onClick={() => {
+                notify("Videos: Show More");
+                setShowNextLockedPreview(true);
+              }}
               className="px-6 py-3 rounded-full cta-gradient text-white text-xs font-bold flex items-center gap-2 shadow-lg hover:scale-[1.02] transition-transform"
             >
               <Lock className="w-4 h-4" />
@@ -442,6 +454,7 @@ export function VideosView({ initialRef }: { initialRef?: string }) {
               onClick={() => {
                 setLockedShareItem(items[unlockedLimit] || items[0] || null);
                 trackSiteInteraction({ action: "unlock_modal_open", section: "videos", label: "boundary_share_btn" });
+                notify("Videos: Share to Unlock");
                 setUnlockOpen(true);
               }}
               className="px-6 py-3 rounded-full cta-gradient text-white text-xs font-bold flex items-center gap-2 shadow-lg hover:scale-[1.02] transition-transform"
@@ -474,6 +487,7 @@ export function VideosView({ initialRef }: { initialRef?: string }) {
               type="button"
               onClick={() => {
                 trackSiteInteraction({ action: "video_close", section: "videos", itemId: activeVideo.id });
+                notify("Close video player");
                 setPlayerIndex(null);
               }}
               className="w-11 h-11 rounded-full bg-white/20 hover:bg-[#FF1493] flex items-center justify-center shrink-0 shadow-lg"
@@ -546,7 +560,10 @@ export function VideosView({ initialRef }: { initialRef?: string }) {
                       <button
                         key={`rel:${rel.id}:${rIdx}`}
                         type="button"
-                        onClick={() => setPlayerIndex(idx)}
+                        onClick={() => {
+                          notify(`Up Next Video: ${rel.title}`);
+                          setPlayerIndex(idx);
+                        }}
                         className="rounded-xl bg-white/10 hover:bg-white/20 p-2.5 text-left text-white transition-colors"
                       >
                         <p className="text-xs font-bold truncate">{rel.title}</p>

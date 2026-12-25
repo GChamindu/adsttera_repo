@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import "./globals.css";
 import { Navbar } from "@/components/Navbar";
+import { NotifyHost } from "@/components/NotifyHost";
 import { getSettings } from "@/lib/media-registry";
 import { getExternalAlbumPhotos } from "@/lib/external-feeds";
 import { getSiteBaseUrl } from "@/lib/site-url";
@@ -84,6 +85,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           logoText={settings.logoText}
           directLinkUrl={settings.adsterra.enabled ? settings.adsterra.directLinkUrl : undefined}
         />
+        <NotifyHost />
 
         {settings.adsterra.enabled && settings.adsterra.topBannerHtml ? (
           <div className="max-w-6xl mx-auto w-full px-4 pt-4">

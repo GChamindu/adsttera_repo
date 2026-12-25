@@ -9,6 +9,7 @@ import { AdSlot } from "@/components/AdSlot";
 import { AdPlacement } from "@/components/advertising/AdPlacement";
 import { LOCAL_SHARE_BATCHES_KEY, WhatsAppUnlockModal } from "@/components/WhatsAppUnlockModal";
 import { trackSiteInteraction } from "@/lib/analytics";
+import { notify } from "@/lib/notify";
 
 const LOCAL_LIVE_SPONSOR_BATCHES_KEY = "pg_local_live_sponsor_batches";
 
@@ -117,6 +118,7 @@ export default function LiveVideosPage() {
               type="button"
               onClick={() => {
                 trackSiteInteraction({ action: "live_shuffle", section: "live", label: activeCategory });
+                notify("Live: Shuffle");
                 fetchStreams(activeCategory, 1, false);
               }}
               className="px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
@@ -148,7 +150,10 @@ export default function LiveVideosPage() {
             <button
               key={cat.key}
               type="button"
-              onClick={() => setActiveCategory(cat.key)}
+              onClick={() => {
+                notify(`Live Category: ${cat.label}`);
+                setActiveCategory(cat.key);
+              }}
               className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all ${
                 activeCategory === cat.key
                   ? "cta-gradient text-white shadow-md"
@@ -183,6 +188,7 @@ export default function LiveVideosPage() {
                 playsInline
                 onClick={() => {
                   trackSiteInteraction({ action: "live_open", section: "live", itemId: stream.id, label: stream.username });
+                  notify(`Live Stream Click: ${stream.username}`);
                   setActiveStream(stream);
                 }}
                 className="w-full h-full object-cover cursor-pointer group-hover:scale-105 transition-transform duration-300"
@@ -205,6 +211,7 @@ export default function LiveVideosPage() {
                   type="button"
                   onClick={() => {
                   trackSiteInteraction({ action: "live_open", section: "live", itemId: stream.id, label: stream.username });
+                  notify(`Live Stream Click: ${stream.username}`);
                   setActiveStream(stream);
                 }}
                   className="text-left min-w-0 flex-1"
@@ -258,6 +265,7 @@ export default function LiveVideosPage() {
               type="button"
               onClick={() => {
                 trackSiteInteraction({ action: "unlock_modal_open", section: "live", label: "boundary_share_btn" });
+                notify("Live: Share to Unlock");
                 setUnlockOpen(true);
               }}
               className="px-6 py-3 rounded-full cta-gradient text-white text-xs font-bold flex items-center gap-2 shadow-lg hover:scale-[1.02] transition-transform"
@@ -309,7 +317,10 @@ export default function LiveVideosPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setActiveStream(null)}
+                  onClick={() => {
+                    notify("Close live stream");
+                    setActiveStream(null);
+                  }}
                   className="w-9 h-9 rounded-full bg-black/55 hover:bg-[#FF1493] flex items-center justify-center"
                   aria-label="Close stream"
                 >
