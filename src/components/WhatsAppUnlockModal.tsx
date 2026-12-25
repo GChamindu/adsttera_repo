@@ -23,7 +23,7 @@ export function WhatsAppUnlockModal({
 
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const referralUrl = stats?.code ? `${origin}/?ref=${stats.code}` : origin;
-  const shareText = `Check out this purple gallery & video collection! Join via my invite link: ${referralUrl}`;
+  const shareText = `🔥 Exclusive Sri Lankan & Global Photos + HD Videos! Join now via my VIP link and unlock +10 bonus items: ${referralUrl}`;
   const waHref = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
 
   const nextMilestone = stats?.nextMilestone ?? 5;

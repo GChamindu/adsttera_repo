@@ -112,8 +112,14 @@ export default function VideosPage() {
     }
     const item = items[idx];
     if (!item) return;
-    setInlinePlayingId(item.id);
     trackView(item);
+    // On mobile viewports, open the full-width Theater player so the embed fills the screen cleanly
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      setInlinePlayingId(null);
+      setPlayerIndex(idx);
+    } else {
+      setInlinePlayingId(item.id);
+    }
     showSiteAlert({
       title: "Now Playing",
       message: item.title,
@@ -253,9 +259,10 @@ export default function VideosPage() {
                       <iframe
                         src={embedSrc}
                         title={video.title}
-                        allow="autoplay; fullscreen; picture-in-picture"
-                        allowFullScreen
-                        className="w-full h-full border-0"
+                        scrolling="no"
+                        referrerPolicy="strict-origin-when-cross-origin"
+                        allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+                        className="absolute inset-0 w-full h-full border-0"
                       />
                     ) : (
                       <video
@@ -361,32 +368,42 @@ export default function VideosPage() {
       {/* Theater Modal Player */}
       {activeVideo && playerIndex !== null ? (
         <div
-          className="fixed inset-0 z-50 bg-[#0d0219]/95 backdrop-blur-md flex flex-col justify-between p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 h-[100dvh] w-screen bg-[#0d0219]/98 backdrop-blur-md flex flex-col justify-between py-2 px-0 sm:p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
         >
-          <div className="max-w-4xl mx-auto w-full flex items-center justify-between text-white mb-3">
-            <h2 className="font-bold text-base truncate pr-4">{activeVideo.title}</h2>
+          <div className="max-w-5xl mx-auto w-full flex items-center justify-between text-white mb-2 px-3 sm:px-1">
+            <h2 className="font-bold text-sm sm:text-base truncate pr-4">{activeVideo.title}</h2>
             <button
               type="button"
-              onClick={() => setPlayerIndex(null)}
-              className="w-10 h-10 rounded-full bg-white/15 hover:bg-[#FF1493] flex items-center justify-center shrink-0"
+              onClick={() => {
+                setPlayerIndex(null);
+                showSiteAlert({
+                  title: "Want More HD Videos?",
+                  message: "Share with friends to unlock +10 more videos or visit our VIP Partner.",
+                  showSponsorButton: true,
+                });
+              }}
+              className="w-11 h-11 rounded-full bg-white/20 hover:bg-[#FF1493] flex items-center justify-center shrink-0 shadow-lg"
               aria-label="Close video player"
             >
-              <X className="w-5 h-5" />
+              <X className="w-6 h-6" />
             </button>
           </div>
 
-          <div className="max-w-4xl mx-auto w-full">
+          <div className="max-w-5xl mx-auto w-full flex-1 flex flex-col justify-center">
             {isIframeSource(activeVideo) ? (
-              <div className="aspect-video w-full rounded-2xl overflow-hidden bg-black shadow-2xl">
+              <div className="relative aspect-video w-full sm:rounded-2xl overflow-hidden bg-black shadow-2xl">
                 <iframe
                   key={activeVideo.embedUrl || activeVideo.url}
                   src={activeVideo.embedUrl || activeVideo.url}
                   title={activeVideo.title}
-                  allow="autoplay; fullscreen; picture-in-picture"
-                  allowFullScreen
-                  className="w-full h-full border-0"
+                  width="100%"
+                  height="100%"
+                  scrolling="no"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+                  className="absolute inset-0 w-full h-full border-0"
                 />
               </div>
             ) : (
@@ -397,11 +414,11 @@ export default function VideosPage() {
                 controls
                 autoPlay
                 playsInline
-                className="w-full max-h-[65dvh] rounded-2xl bg-black shadow-2xl"
+                className="w-full max-h-[78dvh] sm:rounded-2xl bg-black shadow-2xl"
               />
             )}
 
-            <div className="flex items-center justify-between mt-3 text-white">
+            <div className="flex items-center justify-between mt-3 px-3 sm:px-0 text-white">
               <button
                 type="button"
                 onClick={() => stepVideo(-1)}

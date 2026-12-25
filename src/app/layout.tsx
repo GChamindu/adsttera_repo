@@ -2,16 +2,43 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Navbar } from "@/components/Navbar";
 import { getSettings } from "@/lib/media-registry";
+import { getExternalAlbumPhotos } from "@/lib/external-feeds";
 import { AdSlot } from "@/components/AdSlot";
 import { GlobalAlertHost } from "@/components/GlobalAlert";
 import Link from "next/link";
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = getSettings();
+  const photos = await getExternalAlbumPhotos(false, 1).catch(() => []);
+  const featured = photos[0];
+  const title = featured?.title
+    ? `${featured.title} | ${settings.siteName}`
+    : `${settings.siteName} — Exclusive Sri Lankan & Global Gallery & Videos`;
+  const description =
+    featured?.caption ||
+    "Unlock exclusive photos, trending HD videos, and live 1-on-1 cam streams. Share with friends to unlock +10 more!";
+  const ogImage = featured?.url;
+
   return {
-    title: `${settings.siteName} — Purple Community Gallery & Video Platform`,
-    description:
-      "Explore curated community galleries, featured videos, and interactive prerecorded video call demos.",
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      type: "website",
+      siteName: settings.siteName,
+      ...(ogImage
+        ? {
+            images: [{ url: ogImage, width: 1200, height: 630, alt: title }],
+          }
+        : {}),
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      ...(ogImage ? { images: [ogImage] } : {}),
+    },
   };
 }
 
@@ -25,8 +52,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   const settings = getSettings();
 
   return (
-    <html lang="en">
-      <body className="min-h-screen flex flex-col bg-[#FAF7FF] text-[#1f1035]">
+    <html lang="en" suppressHydrationWarning>
+      <body className="min-h-screen flex flex-col bg-[#FAF7FF] text-[#1f1035]" suppressHydrationWarning>
         <Navbar logoText={settings.logoText} />
 
         {settings.adsterra.enabled && settings.adsterra.topBannerHtml ? (

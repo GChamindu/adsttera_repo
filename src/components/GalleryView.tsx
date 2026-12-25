@@ -289,10 +289,10 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
         ) : null}
       </div>
 
-      {/* Full-Screen Image Lightbox */}
+      {/* Full-Screen Responsive Image Lightbox */}
       {activeItem && lightboxIndex !== null ? (
         <div
-          className="fixed inset-0 z-50 bg-[#0f031e]/95 backdrop-blur-md flex flex-col justify-between p-4"
+          className="fixed inset-0 z-50 h-[100dvh] w-screen bg-[#0f031e]/97 backdrop-blur-md flex flex-col justify-between p-2 sm:p-4"
           role="dialog"
           aria-modal="true"
           onTouchStart={(e) => {
@@ -307,25 +307,32 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
             touchStartX.current = null;
           }}
         >
-          <div className="flex items-center justify-between text-white">
-            <span className="text-xs font-bold px-3 py-1.5 rounded-full bg-white/10">
+          <div className="flex items-center justify-between text-white px-1 pt-1">
+            <span className="text-xs font-bold px-3 py-1.5 rounded-full bg-white/15">
               {lightboxIndex + 1} / {unlockedItems.length}
             </span>
             <button
               type="button"
-              onClick={() => setLightboxIndex(null)}
-              className="w-10 h-10 rounded-full bg-white/15 hover:bg-[#FF1493] flex items-center justify-center transition-colors"
+              onClick={() => {
+                setLightboxIndex(null);
+                showSiteAlert({
+                  title: "Want More Exclusive Photos?",
+                  message: "Share with friends to unlock +10 more photos or visit our VIP Partner.",
+                  showSponsorButton: true,
+                });
+              }}
+              className="w-11 h-11 rounded-full bg-white/20 hover:bg-[#FF1493] flex items-center justify-center transition-colors shadow-lg"
               aria-label="Close lightbox"
             >
-              <X className="w-5 h-5" />
+              <X className="w-6 h-6" />
             </button>
           </div>
 
-          <div className="relative flex-1 flex items-center justify-center my-2 min-h-0">
+          <div className="relative flex-1 flex items-center justify-center my-2 min-h-0 w-full">
             <button
               type="button"
               onClick={() => stepLightbox(-1)}
-              className="hidden sm:flex absolute left-2 w-11 h-11 rounded-full bg-white/15 hover:bg-[#8500F5] text-white items-center justify-center"
+              className="flex absolute left-1 sm:left-3 z-10 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-black/50 hover:bg-[#8500F5] text-white items-center justify-center backdrop-blur"
               aria-label="Previous image"
             >
               <ChevronLeft className="w-6 h-6" />
@@ -334,13 +341,13 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
             <img
               src={activeItem.url}
               alt={activeItem.title}
-              className="max-h-full max-w-full object-contain rounded-2xl shadow-2xl"
+              className="w-full h-full max-h-[78dvh] max-w-[96vw] object-contain rounded-2xl shadow-2xl"
             />
 
             <button
               type="button"
               onClick={() => stepLightbox(1)}
-              className="hidden sm:flex absolute right-2 w-11 h-11 rounded-full bg-white/15 hover:bg-[#8500F5] text-white items-center justify-center"
+              className="flex absolute right-1 sm:right-3 z-10 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-black/50 hover:bg-[#8500F5] text-white items-center justify-center backdrop-blur"
               aria-label="Next image"
             >
               <ChevronRight className="w-6 h-6" />
