@@ -7,6 +7,7 @@ import type { SiteSettings } from "@/lib/types";
 import type { LiveStreamItem } from "@/lib/external-feeds";
 import { AdSlot } from "@/components/AdSlot";
 import { AdPlacement } from "@/components/advertising/AdPlacement";
+import { trackSiteInteraction } from "@/lib/analytics";
 
 interface LiveCategoryOption {
   key: string;
@@ -43,8 +44,9 @@ export default function LiveVideosPage() {
         setHasMore(Boolean(json.hasMore));
         setStreams((prev) => {
           if (!append) return incoming;
-          const seen = new Set(prev.map((s) => s.videoUrl));
-          return [...prev, ...incoming.filter((s) => !seen.has(s.videoUrl))];
+          const seenIds = new Set(prev.map((s) => s.id));
+          const seenUrls = new Set(prev.map((s) => s.videoUrl));
+          return [...prev, ...incoming.filter((s) => !seenIds.has(s.id) && !seenUrls.has(s.videoUrl))];
         });
       } catch {
         // keep current streams on transient error
@@ -97,7 +99,10 @@ export default function LiveVideosPage() {
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              onClick={() => fetchStreams(activeCategory, 1, false)}
+              onClick={() => {
+                trackSiteInteraction({ action: "live_shuffle", section: "live", label: activeCategory });
+                fetchStreams(activeCategory, 1, false);
+              }}
               className="px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
             >
               <Shuffle className="w-4 h-4" />
@@ -148,9 +153,9 @@ export default function LiveVideosPage() {
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-          {streams.map((stream) => (
+          {streams.map((stream, idx) => (
             <div
-              key={stream.id + stream.videoUrl}
+              key={`${stream.id}:${idx}`}
               className="group relative aspect-[3/4] rounded-2xl overflow-hidden bg-[#17052c] border border-purple-100 glow-card"
             >
               <video
@@ -160,7 +165,10 @@ export default function LiveVideosPage() {
                 loop
                 muted
                 playsInline
-                onClick={() => setActiveStream(stream)}
+                onClick={() => {
+                  trackSiteInteraction({ action: "live_open", section: "live", itemId: stream.id, label: stream.username });
+                  setActiveStream(stream);
+                }}
                 className="w-full h-full object-cover cursor-pointer group-hover:scale-105 transition-transform duration-300"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#130226]/90 via-transparent to-[#130226]/40 pointer-events-none" />
@@ -179,7 +187,10 @@ export default function LiveVideosPage() {
               <div className="absolute bottom-2.5 inset-x-2.5 flex items-end justify-between gap-2 text-white">
                 <button
                   type="button"
-                  onClick={() => setActiveStream(stream)}
+                  onClick={() => {
+                  trackSiteInteraction({ action: "live_open", section: "live", itemId: stream.id, label: stream.username });
+                  setActiveStream(stream);
+                }}
                   className="text-left min-w-0 flex-1"
                 >
                   <p className="font-bold text-xs truncate">

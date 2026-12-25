@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Film, Images, Info, PhoneCall, Radio, Shield } from "lucide-react";
+import { trackSiteInteraction } from "@/lib/analytics";
 
 export function Navbar({ logoText }: { logoText: string }) {
   const pathname = usePathname();
@@ -41,6 +42,7 @@ export function Navbar({ logoText }: { logoText: string }) {
                 <Link
                   key={href}
                   href={href}
+                  onClick={() => trackSiteInteraction({ action: "nav_click", section: "navbar", label })}
                   className={`px-4 py-2 rounded-full text-sm font-semibold flex items-center gap-2 transition-all ${
                     active
                       ? "bg-white text-[#7200D9] shadow-md"
@@ -88,6 +90,7 @@ export function Navbar({ logoText }: { logoText: string }) {
               <Link
                 key={href}
                 href={href}
+                onClick={() => trackSiteInteraction({ action: "nav_click", section: "navbar", label })}
                 className={`flex flex-col items-center justify-center gap-1 text-xs font-semibold transition-colors ${
                   active ? "text-[#E600A9]" : "text-purple-950/65 hover:text-[#7200D9]"
                 }`}

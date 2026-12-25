@@ -6,6 +6,7 @@ import type { MediaItem, ReferralStats, SiteSettings } from "@/lib/types";
 import { AdSlot } from "./AdSlot";
 import { AdPlacement } from "./advertising/AdPlacement";
 import { LOCAL_SHARE_BATCHES_KEY, WhatsAppUnlockModal } from "./WhatsAppUnlockModal";
+import { trackSiteInteraction } from "@/lib/analytics";
 
 export function GalleryView({ initialRef }: { initialRef?: string }) {
   const [items, setItems] = useState<MediaItem[]>([]);
@@ -58,8 +59,9 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
         );
         setItems((prev) => {
           if (!append) return incoming;
-          const seen = new Set(prev.map((i) => i.url));
-          return [...prev, ...incoming.filter((i) => !seen.has(i.url))];
+          const seenIds = new Set(prev.map((i) => i.id));
+          const seenUrls = new Set(prev.map((i) => i.url));
+          return [...prev, ...incoming.filter((i) => !seenIds.has(i.id) && !seenUrls.has(i.url))];
         });
       } catch {
         // keep current state on transient network errors
@@ -105,12 +107,14 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
 
   function openImage(idx: number) {
     if (idx >= unlockedLimit) {
+      trackSiteInteraction({ action: "unlock_modal_open", section: "gallery", itemId: items[idx]?.id });
       setUnlockOpen(true);
       return;
     }
     setLightboxIndex(idx);
     const item = items[idx];
     if (item) {
+      trackSiteInteraction({ action: "image_open", section: "gallery", itemId: item.id, label: item.title });
       fetch("/api/media", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -162,6 +166,7 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
             <button
               type="button"
               onClick={() => {
+                trackSiteInteraction({ action: "gallery_shuffle", section: "gallery", label: activeCategory });
                 setPage(1);
                 loadGallery(activeCategory, 1, false, true);
               }}
@@ -174,7 +179,10 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
             {lockedCount > 0 ? (
               <button
                 type="button"
-                onClick={() => setUnlockOpen(true)}
+                onClick={() => {
+                  trackSiteInteraction({ action: "unlock_modal_open", section: "gallery", label: "hero_unlock_btn" });
+                  setUnlockOpen(true);
+                }}
                 className="cta-gradient px-5 py-2.5 rounded-full text-xs font-bold shadow-lg flex items-center gap-1.5 hover:scale-[1.02] transition-transform"
               >
                 <Lock className="w-3.5 h-3.5" />
@@ -198,7 +206,10 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
             <button
               key={cat}
               type="button"
-              onClick={() => setActiveCategory(cat)}
+              onClick={() => {
+                trackSiteInteraction({ action: "category_select", section: "gallery", label: cat });
+                setActiveCategory(cat);
+              }}
               className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all ${
                 activeCategory === cat
                   ? "cta-gradient text-white shadow-md"
@@ -230,7 +241,7 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
             const locked = idx >= unlockedLimit;
             return (
               <button
-                key={item.id + idx}
+                key={`${item.id}:${idx}`}
                 type="button"
                 onClick={() => openImage(idx)}
                 className="group relative aspect-[4/5] rounded-2xl overflow-hidden bg-white border border-purple-100 glow-card text-left transition-transform hover:-translate-y-1"
@@ -274,6 +285,7 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
             type="button"
             onClick={() => {
               const nextPage = page + 1;
+              trackSiteInteraction({ action: "load_more", section: "gallery", label: `page_${nextPage}` });
               setPage(nextPage);
               loadGallery(activeCategory, nextPage, true, false);
             }}
@@ -289,7 +301,7 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
       {/* Full-Screen Responsive Image Lightbox */}
       {activeItem && lightboxIndex !== null ? (
         <div
-          className="fixed inset-0 z-50 h-[100dvh] w-screen bg-[#0f031e]/97 backdrop-blur-md flex flex-col justify-between p-2 sm:p-4"
+          className="fixed inset-0 z-50 h-[100dvh] w-screen bg-[#0f031e]/97 backdrop-blur-md flex flex-col justify-between p-2 sm:p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
           onTouchStart={(e) => {
@@ -310,7 +322,10 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
             </span>
             <button
               type="button"
-              onClick={() => setLightboxIndex(null)}
+              onClick={() => {
+                trackSiteInteraction({ action: "image_close", section: "gallery", itemId: activeItem.id });
+                setLightboxIndex(null);
+              }}
               className="w-11 h-11 rounded-full bg-white/20 hover:bg-[#FF1493] flex items-center justify-center transition-colors shadow-lg"
               aria-label="Close lightbox"
             >
@@ -351,11 +366,11 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
             ) : null}
             {relatedItems.length > 0 ? (
               <div className="flex items-center justify-center gap-2 pt-1 overflow-x-auto">
-                {relatedItems.map((rel) => {
+                {relatedItems.map((rel, rIdx) => {
                   const relIdx = unlockedItems.findIndex((i) => i.id === rel.id);
                   return (
                     <button
-                      key={rel.id}
+                      key={`rel:${rel.id}:${rIdx}`}
                       type="button"
                       onClick={() => setLightboxIndex(relIdx)}
                       className="w-12 h-12 rounded-xl overflow-hidden border border-white/25 hover:border-[#FF1493] shrink-0"

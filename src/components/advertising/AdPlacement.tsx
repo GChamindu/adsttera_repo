@@ -3,6 +3,7 @@
 import { ExternalLink } from "lucide-react";
 import type { AdPlacementId } from "@/types/advertising";
 import { useAdvertising } from "@/hooks/useAdvertising";
+import { trackSiteInteraction } from "@/lib/analytics";
 
 interface AdPlacementProps {
   placementId: AdPlacementId;
@@ -37,6 +38,7 @@ export function AdPlacement({
     <button
       type="button"
       onClick={() => {
+        trackSiteInteraction({ action: "ad_click", section: "ads", itemId: placementId, label });
         openAdInNewWindow();
         onAfterClick?.();
       }}

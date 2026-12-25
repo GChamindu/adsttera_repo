@@ -18,6 +18,7 @@ import type { SiteSettings } from "@/lib/types";
 import type { LiveStreamItem } from "@/lib/external-feeds";
 import { AdSlot } from "@/components/AdSlot";
 import { AdPlacement } from "@/components/advertising/AdPlacement";
+import { trackSiteInteraction } from "@/lib/analytics";
 
 type CallStage = "idle" | "incoming" | "active" | "busy" | "ended";
 
@@ -131,6 +132,7 @@ export default function VideoCallsPage() {
   async function startCall(directAnswer = false) {
     await ensureCamera();
     const next = pickNextCaller();
+    trackSiteInteraction({ action: "call_start", section: "video_calls", itemId: next?.id, label: next?.username });
     setSelected(next);
     setSeconds(0);
     setStage(directAnswer && next ? "active" : "incoming");
@@ -147,6 +149,7 @@ export default function VideoCallsPage() {
   }
 
   function endCall() {
+    trackSiteInteraction({ action: "call_end", section: "video_calls", itemId: selected?.id, label: selected?.username });
     stopCamera();
     setStage("ended");
   }

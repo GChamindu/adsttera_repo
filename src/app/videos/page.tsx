@@ -6,6 +6,7 @@ import type { MediaItem, ReferralStats, SiteSettings } from "@/lib/types";
 import { AdSlot } from "@/components/AdSlot";
 import { AdPlacement } from "@/components/advertising/AdPlacement";
 import { LOCAL_SHARE_BATCHES_KEY, WhatsAppUnlockModal } from "@/components/WhatsAppUnlockModal";
+import { trackSiteInteraction } from "@/lib/analytics";
 
 function isIframeSource(item: MediaItem): boolean {
   const target = item.embedUrl || item.url;
@@ -119,11 +120,13 @@ export default function VideosPage() {
 
   function handleCardPlay(idx: number) {
     if (idx >= unlockedLimit) {
+      trackSiteInteraction({ action: "unlock_modal_open", section: "videos", itemId: items[idx]?.id });
       setUnlockOpen(true);
       return;
     }
     const item = items[idx];
     if (!item) return;
+    trackSiteInteraction({ action: "video_play", section: "videos", itemId: item.id, label: item.title });
     trackView(item);
     // On mobile viewports, open the full-width Theater player so the embed fills the screen cleanly
     if (typeof window !== "undefined" && window.innerWidth < 768) {
@@ -143,6 +146,7 @@ export default function VideosPage() {
     setPlayerIndex(idx);
     const item = items[idx];
     if (item) {
+      trackSiteInteraction({ action: "video_theater", section: "videos", itemId: item.id, label: item.title });
       trackView(item);
     }
   }
@@ -172,6 +176,7 @@ export default function VideosPage() {
             <button
               type="button"
               onClick={() => {
+                trackSiteInteraction({ action: "videos_shuffle", section: "videos", label: activeCategory });
                 setPage(1);
                 loadVideos(activeCategory, 1, false, true);
               }}
@@ -184,7 +189,10 @@ export default function VideosPage() {
             {lockedCount > 0 ? (
               <button
                 type="button"
-                onClick={() => setUnlockOpen(true)}
+                onClick={() => {
+                  trackSiteInteraction({ action: "unlock_modal_open", section: "videos", label: "hero_unlock_btn" });
+                  setUnlockOpen(true);
+                }}
                 className="cta-gradient px-5 py-2.5 rounded-full text-xs font-bold shadow-lg flex items-center gap-1.5 hover:scale-[1.02] transition-transform"
               >
                 <Lock className="w-3.5 h-3.5" />
@@ -207,7 +215,10 @@ export default function VideosPage() {
             <button
               key={cat}
               type="button"
-              onClick={() => setActiveCategory(cat)}
+              onClick={() => {
+                trackSiteInteraction({ action: "category_select", section: "videos", label: cat });
+                setActiveCategory(cat);
+              }}
               className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all ${
                 activeCategory === cat
                   ? "cta-gradient text-white shadow-md"
@@ -242,7 +253,7 @@ export default function VideosPage() {
 
             return (
               <div
-                key={video.id}
+                key={`${video.id}:${idx}`}
                 className="group rounded-2xl overflow-hidden bg-white border border-purple-100 glow-card text-left transition-transform hover:-translate-y-0.5 flex flex-col"
               >
                 <div className="relative aspect-video bg-[#17052c] overflow-hidden">
@@ -345,6 +356,7 @@ export default function VideosPage() {
             type="button"
             onClick={() => {
               const nextPage = page + 1;
+              trackSiteInteraction({ action: "load_more", section: "videos", label: `page_${nextPage}` });
               setPage(nextPage);
               loadVideos(activeCategory, nextPage, true, false);
             }}
@@ -368,7 +380,10 @@ export default function VideosPage() {
             <h2 className="font-bold text-sm sm:text-base truncate pr-4">{activeVideo.title}</h2>
             <button
               type="button"
-              onClick={() => setPlayerIndex(null)}
+              onClick={() => {
+                trackSiteInteraction({ action: "video_close", section: "videos", itemId: activeVideo.id });
+                setPlayerIndex(null);
+              }}
               className="w-11 h-11 rounded-full bg-white/20 hover:bg-[#FF1493] flex items-center justify-center shrink-0 shadow-lg"
               aria-label="Close video player"
             >
@@ -433,11 +448,11 @@ export default function VideosPage() {
                   Up Next
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {related.map((rel) => {
+                  {related.map((rel, rIdx) => {
                     const idx = unlockedItems.findIndex((v) => v.id === rel.id);
                     return (
                       <button
-                        key={rel.id}
+                        key={`rel:${rel.id}:${rIdx}`}
                         type="button"
                         onClick={() => setPlayerIndex(idx)}
                         className="rounded-xl bg-white/10 hover:bg-white/20 p-2.5 text-left text-white transition-colors"

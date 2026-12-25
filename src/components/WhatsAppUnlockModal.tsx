@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, Copy, Lock, Send, Share2, X } from "lucide-react";
 import type { ReferralStats } from "@/lib/types";
+import { trackSiteInteraction } from "@/lib/analytics";
 import { AdPlacement } from "./advertising/AdPlacement";
 
 export const LOCAL_SHARE_BATCHES_KEY = "pg_local_share_batches";
@@ -122,12 +123,14 @@ export function WhatsAppUnlockModal({
 
   async function handleCopy() {
     await copyLinkToClipboard();
+    trackSiteInteraction({ action: "share_copy", section: "unlock_modal", label: shareContext?.title });
     setCopied(true);
     triggerInstantUnlock(600);
     setTimeout(() => setCopied(false), 2000);
   }
 
   async function handleMoreAppsShare() {
+    trackSiteInteraction({ action: "share_more_apps", section: "unlock_modal", label: shareContext?.title });
     if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
       try {
         await navigator.share({
@@ -149,12 +152,12 @@ export function WhatsAppUnlockModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#17052c]/80 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#17052c]/80 backdrop-blur-md overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-label="Unlock more community content"
     >
-      <div className="relative w-full max-w-md rounded-3xl bg-white border border-purple-100 shadow-2xl overflow-hidden">
+      <div className="relative w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-3xl bg-white border border-purple-100 shadow-2xl">
         <div className="brand-gradient px-6 py-5 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
             <span className="w-10 h-10 rounded-2xl bg-white/15 flex items-center justify-center">
@@ -167,7 +170,10 @@ export function WhatsAppUnlockModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => {
+              trackSiteInteraction({ action: "unlock_modal_close", section: "unlock_modal" });
+              onClose();
+            }}
             className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition-colors"
             aria-label="Close modal"
           >
@@ -221,7 +227,10 @@ export function WhatsAppUnlockModal({
             href={waHref}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={() => triggerInstantUnlock(500)}
+            onClick={() => {
+              trackSiteInteraction({ action: "share_whatsapp", section: "unlock_modal", label: shareContext?.title });
+              triggerInstantUnlock(500);
+            }}
             className="w-full py-3 rounded-2xl bg-[#25D366] hover:bg-[#1fb857] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-green-500/20 transition-all"
           >
             <Share2 className="w-4 h-4" />
@@ -234,7 +243,10 @@ export function WhatsAppUnlockModal({
               href={tgHref}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() => triggerInstantUnlock(500)}
+              onClick={() => {
+                trackSiteInteraction({ action: "share_telegram", section: "unlock_modal", label: shareContext?.title });
+                triggerInstantUnlock(500);
+              }}
               className="py-2.5 rounded-2xl bg-[#0088cc] hover:bg-[#0077b5] text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
             >
               <Send className="w-3.5 h-3.5" />
@@ -260,7 +272,10 @@ export function WhatsAppUnlockModal({
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => {
+              trackSiteInteraction({ action: "unlock_modal_close", section: "unlock_modal" });
+              onClose();
+            }}
             className="w-full py-2 text-xs font-semibold text-purple-900/60 hover:text-[#7200D9] transition-colors"
           >
             Continue browsing unlocked content
