@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, ExternalLink, RefreshCw, Shuffle, Sparkles, X } from "lucide-react";
-import type { MediaItem, SiteSettings } from "@/lib/types";
+import { ChevronLeft, ChevronRight, ExternalLink, Lock, RefreshCw, Shuffle, Sparkles, X } from "lucide-react";
+import type { MediaItem, ReferralStats, SiteSettings } from "@/lib/types";
 import { AdSlot } from "./AdSlot";
+import { WhatsAppUnlockModal } from "./WhatsAppUnlockModal";
+import { showSiteAlert } from "./GlobalAlert";
 
 export function GalleryView({ initialRef }: { initialRef?: string }) {
   const [items, setItems] = useState<MediaItem[]>([]);
@@ -12,18 +14,22 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [settings, setSettings] = useState<SiteSettings | null>(null);
+  const [stats, setStats] = useState<ReferralStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [shuffling, setShuffling] = useState(false);
 
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [unlockOpen, setUnlockOpen] = useState(false);
   const touchStartX = useRef<number | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (initialRef) {
-      fetch(`/api/referrals?ref=${encodeURIComponent(initialRef)}`).catch(() => {});
-    }
+    const refQuery = initialRef ? `?ref=${encodeURIComponent(initialRef)}` : "";
+    fetch(`/api/referrals${refQuery}`)
+      .then((r) => r.json())
+      .then((d) => setStats(d))
+      .catch(() => {});
   }, [initialRef]);
 
   const loadGallery = useCallback(
@@ -81,7 +87,15 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
     return () => observer.disconnect();
   }, [activeCategory, hasMore, loadGallery, loading, loadingMore, page]);
 
+  const unlockedLimit = stats?.unlockedGalleryCount ?? settings?.initialGalleryLimit ?? 20;
+  const unlockedItems = items.slice(0, unlockedLimit);
+  const lockedCount = Math.max(0, items.length - unlockedItems.length);
+
   function openImage(idx: number) {
+    if (idx >= unlockedLimit) {
+      setUnlockOpen(true);
+      return;
+    }
     setLightboxIndex(idx);
     const item = items[idx];
     if (item) {
@@ -90,12 +104,17 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: item.id }),
       }).catch(() => {});
+      showSiteAlert({
+        title: item.title || "Photo Opened",
+        message: "Enjoy full-screen viewing, or check out our VIP Partner.",
+        showSponsorButton: true,
+      });
     }
   }
 
   function stepLightbox(delta: number) {
-    if (lightboxIndex === null || items.length === 0) return;
-    setLightboxIndex((lightboxIndex + delta + items.length) % items.length);
+    if (lightboxIndex === null || unlockedItems.length === 0) return;
+    setLightboxIndex((lightboxIndex + delta + unlockedItems.length) % unlockedItems.length);
   }
 
   useEffect(() => {
@@ -109,8 +128,8 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const activeItem = lightboxIndex !== null ? items[lightboxIndex] : null;
-  const relatedItems = activeItem ? items.filter((i) => i.id !== activeItem.id).slice(0, 4) : [];
+  const activeItem = lightboxIndex !== null ? unlockedItems[lightboxIndex] : null;
+  const relatedItems = activeItem ? unlockedItems.filter((i) => i.id !== activeItem.id).slice(0, 4) : [];
 
   return (
     <div className="max-w-6xl mx-auto px-4 pt-6 pb-16">
@@ -126,8 +145,10 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
               Explore Curated Purple Moments
             </h1>
             <p className="text-sm text-white/85 mt-1 max-w-xl">
-              <strong>{items.length}</strong> photos loaded &bull; Never-ending stream with instant
-              fullscreen viewer. Scroll down to keep discovering more.
+              <strong>{unlockedItems.length}</strong> unlocked &bull;{" "}
+              <strong>+{lockedCount}</strong> locked ({items.length} loaded). Share your link with
+              friends or groups to unlock <strong>+{settings?.galleryBatchSize ?? 10}</strong> more
+              photos each time!
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5 self-start md:self-auto">
@@ -136,13 +157,28 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
               onClick={() => {
                 setPage(1);
                 loadGallery(activeCategory, 1, false, true);
+                showSiteAlert({
+                  title: "Gallery Shuffled!",
+                  message: "Loaded a fresh random mix of photos for you.",
+                  showSponsorButton: true,
+                });
               }}
               disabled={shuffling}
-              className="cta-gradient px-5 py-2.5 rounded-full text-xs font-bold shadow-lg flex items-center gap-1.5 hover:scale-[1.02] transition-transform disabled:opacity-60"
+              className="px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-60"
             >
               <Shuffle className={`w-4 h-4 ${shuffling ? "animate-spin" : ""}`} />
               <span>{shuffling ? "Shuffling..." : "Shuffle Photos"}</span>
             </button>
+            {lockedCount > 0 ? (
+              <button
+                type="button"
+                onClick={() => setUnlockOpen(true)}
+                className="cta-gradient px-5 py-2.5 rounded-full text-xs font-bold shadow-lg flex items-center gap-1.5 hover:scale-[1.02] transition-transform"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span>Unlock +{settings?.galleryBatchSize ?? 10} More</span>
+              </button>
+            ) : null}
             {settings?.adsterra.enabled && settings.adsterra.directLinkUrl ? (
               <a
                 href={settings.adsterra.directLinkUrl}
@@ -193,25 +229,39 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
         </div>
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {items.map((item, idx) => (
-            <button
-              key={item.id + idx}
-              type="button"
-              onClick={() => openImage(idx)}
-              className="group relative aspect-[4/5] rounded-2xl overflow-hidden bg-white border border-purple-100 glow-card text-left transition-transform hover:-translate-y-1"
-            >
-              <img
-                src={item.url}
-                alt={item.title}
-                loading="lazy"
-                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-              />
-              <div className="absolute inset-x-0 bottom-0 p-3 bg-gradient-to-t from-[#1a0533]/85 via-[#1a0533]/35 to-transparent text-white">
-                <p className="text-xs font-bold truncate">{item.title}</p>
-                <p className="text-[11px] text-white/75 truncate">{item.category}</p>
-              </div>
-            </button>
-          ))}
+          {items.map((item, idx) => {
+            const locked = idx >= unlockedLimit;
+            return (
+              <button
+                key={item.id + idx}
+                type="button"
+                onClick={() => openImage(idx)}
+                className="group relative aspect-[4/5] rounded-2xl overflow-hidden bg-white border border-purple-100 glow-card text-left transition-transform hover:-translate-y-1"
+              >
+                <img
+                  src={item.url}
+                  alt={item.title}
+                  loading="lazy"
+                  className={`w-full h-full object-cover transition-transform duration-300 group-hover:scale-105 ${
+                    locked ? "blur-lg scale-110 brightness-75" : ""
+                  }`}
+                />
+                {locked ? (
+                  <div className="absolute inset-0 bg-[#1e063b]/55 flex flex-col items-center justify-center p-3 text-center text-white">
+                    <span className="w-11 h-11 rounded-full cta-gradient flex items-center justify-center shadow-lg mb-2">
+                      <Lock className="w-5 h-5" />
+                    </span>
+                    <span className="text-xs font-bold">Share to Unlock +10</span>
+                  </div>
+                ) : (
+                  <div className="absolute inset-x-0 bottom-0 p-3 bg-gradient-to-t from-[#1a0533]/85 via-[#1a0533]/35 to-transparent text-white">
+                    <p className="text-xs font-bold truncate">{item.title}</p>
+                    <p className="text-[11px] text-white/75 truncate">{item.category}</p>
+                  </div>
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -259,7 +309,7 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
         >
           <div className="flex items-center justify-between text-white">
             <span className="text-xs font-bold px-3 py-1.5 rounded-full bg-white/10">
-              {lightboxIndex + 1} / {items.length}
+              {lightboxIndex + 1} / {unlockedItems.length}
             </span>
             <button
               type="button"
@@ -305,7 +355,7 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
             {relatedItems.length > 0 ? (
               <div className="flex items-center justify-center gap-2 pt-1 overflow-x-auto">
                 {relatedItems.map((rel) => {
-                  const relIdx = items.findIndex((i) => i.id === rel.id);
+                  const relIdx = unlockedItems.findIndex((i) => i.id === rel.id);
                   return (
                     <button
                       key={rel.id}
@@ -322,6 +372,13 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
           </div>
         </div>
       ) : null}
+
+      <WhatsAppUnlockModal
+        open={unlockOpen}
+        onClose={() => setUnlockOpen(false)}
+        stats={stats}
+        directLinkUrl={settings?.adsterra.enabled ? settings.adsterra.directLinkUrl : undefined}
+      />
     </div>
   );
 }

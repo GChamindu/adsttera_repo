@@ -10,7 +10,12 @@ export async function GET(request: NextRequest) {
   const refresh = request.nextUrl.searchParams.get("refresh") === "1";
   const page = Math.max(1, Number(request.nextUrl.searchParams.get("page") || 1));
 
-  const localItems = page === 1 ? syncAndListMedia(typeParam || undefined, false) : [];
+  const localItems =
+    page === 1
+      ? syncAndListMedia(typeParam || undefined, false).filter(
+          (item) => !(item.source === "local" && item.url.includes("/sample-") && item.url.endsWith(".svg"))
+        )
+      : [];
   let externalItems: MediaItem[] = [];
 
   if (typeParam === "video") {

@@ -1,21 +1,25 @@
 {
   "siteName": "MeetVibely Gallery",
   "logoText": "MeetVibely",
-  "initialGalleryLimit": 5,
+  "initialGalleryLimit": 20,
   "galleryBatchSize": 10,
-  "initialVideoLimit": 3,
-  "videoBatchSize": 5,
+  "initialVideoLimit": 20,
+  "videoBatchSize": 10,
   "milestones": [
-    5,
+    1,
+    3,
+    6,
+    10,
     15,
+    25,
     35
   ],
   "adsterra": {
-    "enabled": false,
+    "enabled": true,
     "topBannerHtml": "",
     "inlineBannerHtml": "",
     "nativeBannerHtml": "",
     "socialBarScriptUrl": "",
-    "directLinkUrl": ""
+    "directLinkUrl": "https://full-measure.org/4/a01551804599159f77a057b9a43e470c"
   }
 }
