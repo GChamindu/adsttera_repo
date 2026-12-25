@@ -45,6 +45,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
   return {
     metadataBase: getSiteBaseUrl(),
+    referrer: "no-referrer",
     title,
     description,
     openGraph: {

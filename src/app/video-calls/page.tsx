@@ -32,15 +32,17 @@ export default function VideoCallsPage() {
   const [settings, setSettings] = useState<SiteSettings | null>(null);
 
   const [stage, setStage] = useState<CallStage>("idle");
-  const [muted, setMuted] = useState(false);
+  const [muted, setMuted] = useState(true);
   const [micOn, setMicOn] = useState(true);
   const [camOn, setCamOn] = useState(true);
   const [camError, setCamError] = useState(false);
   const [seconds, setSeconds] = useState(0);
 
   const lastIdRef = useRef<string | null>(null);
+  const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
+  const errorCountRef = useRef<number>(0);
 
   const loadStreams = useCallback(async (category: string) => {
     try {
@@ -100,6 +102,18 @@ export default function VideoCallsPage() {
       localVideoRef.current.srcObject = localStreamRef.current;
     }
   }, [stage, camOn]);
+
+  useEffect(() => {
+    if (stage !== "active" || !selected || !remoteVideoRef.current) return;
+    const vid = remoteVideoRef.current;
+    vid.muted = muted;
+    vid.load();
+    vid.play().catch(() => {
+      vid.muted = true;
+      setMuted(true);
+      vid.play().catch(() => {});
+    });
+  }, [stage, selected, muted]);
 
   useEffect(() => {
     return () => stopCamera();
@@ -197,6 +211,7 @@ export default function VideoCallsPage() {
         {/* Remote Caller (Second User) Video */}
         {(stage === "active" || stage === "busy") && selected ? (
           <video
+            ref={remoteVideoRef}
             key={selected.videoUrl}
             src={selected.videoUrl}
             poster={selected.thumbUrl}
@@ -204,6 +219,15 @@ export default function VideoCallsPage() {
             loop
             playsInline
             muted={muted}
+            onPlaying={() => {
+              errorCountRef.current = 0;
+            }}
+            onError={() => {
+              if (streams.length <= 1 || errorCountRef.current >= streams.length) return;
+              errorCountRef.current += 1;
+              const fallback = pickNextCaller();
+              if (fallback) setSelected(fallback);
+            }}
             className={`absolute inset-0 w-full h-full object-cover ${
               stage === "busy" ? "blur-md brightness-50" : ""
             }`}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Film, Lock, Maximize2, Play, RefreshCw, Shuffle, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Film, Lock, Maximize2, Play, Shuffle, X } from "lucide-react";
 import type { MediaItem, ReferralStats, SiteSettings } from "@/lib/types";
 import { AdSlot } from "@/components/AdSlot";
 import { AdPlacement } from "@/components/advertising/AdPlacement";
@@ -12,6 +12,8 @@ function isIframeSource(item: MediaItem): boolean {
   const target = item.embedUrl || item.url;
   return item.source === "external" || target.includes("/embed/") || target.startsWith("http");
 }
+
+const LOCAL_VIDEO_SPONSOR_BATCHES_KEY = "pg_local_video_sponsor_batches";
 
 export default function VideosPage() {
   const [items, setItems] = useState<MediaItem[]>([]);
@@ -29,12 +31,15 @@ export default function VideosPage() {
   const [playerIndex, setPlayerIndex] = useState<number | null>(null);
   const [unlockOpen, setUnlockOpen] = useState(false);
   const [localBatches, setLocalBatches] = useState(0);
+  const [sponsorBatches, setSponsorBatches] = useState(0);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     try {
       const saved = Number(localStorage.getItem(LOCAL_SHARE_BATCHES_KEY) || "0");
       if (Number.isFinite(saved) && saved > 0) setLocalBatches(saved);
+      const savedSponsor = Number(localStorage.getItem(LOCAL_VIDEO_SPONSOR_BATCHES_KEY) || "0");
+      if (Number.isFinite(savedSponsor) && savedSponsor > 0) setSponsorBatches(savedSponsor);
     } catch {
       // ignore
     }
@@ -43,6 +48,18 @@ export default function VideosPage() {
       .then((d) => setStats(d))
       .catch(() => {});
   }, []);
+
+  function handleSponsorUnlock() {
+    setSponsorBatches((prev) => {
+      const next = prev + 1;
+      try {
+        localStorage.setItem(LOCAL_VIDEO_SPONSOR_BATCHES_KEY, String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }
 
   const loadVideos = useCallback(
     async (category: string, targetPage: number, append: boolean, isShuffle = false) => {
@@ -82,31 +99,23 @@ export default function VideosPage() {
     loadVideos(activeCategory, 1, false, false);
   }, [activeCategory, loadVideos]);
 
-  useEffect(() => {
-    const el = sentinelRef.current;
-    if (!el || !hasMore || loading || loadingMore) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          const nextPage = page + 1;
-          setPage(nextPage);
-          loadVideos(activeCategory, nextPage, true, false);
-        }
-      },
-      { rootMargin: "360px" }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [activeCategory, hasMore, loadVideos, loading, loadingMore, page]);
-
-  const baseLimit = settings?.initialVideoLimit ?? 20;
+  const baseLimit = settings?.initialVideoLimit ?? 10;
   const batchSize = settings?.videoBatchSize ?? 10;
   const unlockedLimit = Math.max(
-    stats?.unlockedVideoCount ?? baseLimit,
-    baseLimit + localBatches * batchSize
+    (stats?.unlockedVideoCount ?? baseLimit) + sponsorBatches * batchSize,
+    baseLimit + (localBatches + sponsorBatches) * batchSize
   );
+  const nextUnlockIsSponsor = sponsorBatches <= localBatches;
   const unlockedItems = items.slice(0, unlockedLimit);
   const lockedCount = Math.max(0, items.length - unlockedItems.length);
+
+  useEffect(() => {
+    if (hasMore && !loading && !loadingMore && items.length > 0 && unlockedLimit >= items.length - 10) {
+      const nextPage = page + 1;
+      setPage(nextPage);
+      loadVideos(activeCategory, nextPage, true, false);
+    }
+  }, [activeCategory, hasMore, items.length, loadVideos, loading, loadingMore, page, unlockedLimit]);
   const activeVideo = playerIndex !== null ? unlockedItems[playerIndex] : null;
   const related = activeVideo ? unlockedItems.filter((v) => v.id !== activeVideo.id).slice(0, 3) : [];
 
@@ -187,17 +196,28 @@ export default function VideosPage() {
               <span>{shuffling ? "Shuffling..." : "Shuffle Random"}</span>
             </button>
             {lockedCount > 0 ? (
-              <button
-                type="button"
-                onClick={() => {
-                  trackSiteInteraction({ action: "unlock_modal_open", section: "videos", label: "hero_unlock_btn" });
-                  setUnlockOpen(true);
-                }}
-                className="cta-gradient px-5 py-2.5 rounded-full text-xs font-bold shadow-lg flex items-center gap-1.5 hover:scale-[1.02] transition-transform"
-              >
-                <Lock className="w-3.5 h-3.5" />
-                <span>Unlock +{settings?.videoBatchSize ?? 10} More</span>
-              </button>
+              nextUnlockIsSponsor ? (
+                <AdPlacement
+                  placementId="videos_hero"
+                  enabled={Boolean(settings?.adsterra.enabled && settings?.adsterra.directLinkUrl)}
+                  directLinkUrl={settings?.adsterra.directLinkUrl}
+                  label={`Explore Sponsor to Unlock +${batchSize}`}
+                  onAfterClick={handleSponsorUnlock}
+                  className="cta-gradient px-5 py-2.5 rounded-full text-xs font-bold shadow-lg flex items-center gap-1.5 hover:scale-[1.02] transition-transform"
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    trackSiteInteraction({ action: "unlock_modal_open", section: "videos", label: "hero_unlock_btn" });
+                    setUnlockOpen(true);
+                  }}
+                  className="cta-gradient px-5 py-2.5 rounded-full text-xs font-bold shadow-lg flex items-center gap-1.5 hover:scale-[1.02] transition-transform"
+                >
+                  <Lock className="w-3.5 h-3.5" />
+                  <span>Share to Unlock +{batchSize} More</span>
+                </button>
+              )
             ) : null}
             <AdPlacement
               placementId="videos_hero"
@@ -246,9 +266,8 @@ export default function VideosPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {items.map((video, idx) => {
-            const locked = idx >= unlockedLimit;
-            const isPlayingInline = !locked && inlinePlayingId === video.id;
+          {unlockedItems.map((video, idx) => {
+            const isPlayingInline = inlinePlayingId === video.id;
             const embedSrc = video.embedUrl || video.url;
 
             return (
@@ -282,27 +301,21 @@ export default function VideosPage() {
                       type="button"
                       onClick={() => handleCardPlay(idx)}
                       className="w-full h-full block relative text-left"
-                      aria-label={locked ? `Unlock ${video.title}` : `Play ${video.title}`}
+                      aria-label={`Play ${video.title}`}
                     >
                       {video.thumbnailUrl ? (
                         <img
                           src={video.thumbnailUrl}
                           alt={video.title}
                           loading="lazy"
-                          className={`w-full h-full object-cover ${
-                            locked ? "blur-md brightness-75 scale-105" : ""
-                          }`}
+                          className="w-full h-full object-cover"
                         />
                       ) : (
                         <div className="w-full h-full brand-gradient opacity-85" />
                       )}
                       <div className="absolute inset-0 flex items-center justify-center">
                         <span className="w-12 h-12 rounded-full cta-gradient text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
-                          {locked ? (
-                            <Lock className="w-5 h-5" />
-                          ) : (
-                            <Play className="w-5 h-5 ml-0.5" />
-                          )}
+                          <Play className="w-5 h-5 ml-0.5" />
                         </span>
                       </div>
                       {video.duration ? (
@@ -310,25 +323,18 @@ export default function VideosPage() {
                           {video.duration}
                         </span>
                       ) : null}
-                      {locked ? (
-                        <span className="absolute top-2 left-2 px-2.5 py-0.5 rounded-full bg-[#FF1493]/90 text-white text-[10px] font-bold">
-                          Share to Unlock +10
-                        </span>
-                      ) : null}
                     </button>
                   )}
 
-                  {!locked ? (
-                    <button
-                      type="button"
-                      onClick={() => openTheater(idx)}
-                      title="Open Theater Mode"
-                      aria-label="Open Theater Mode"
-                      className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/65 hover:bg-[#8500F5] text-white flex items-center justify-center transition-colors"
-                    >
-                      <Maximize2 className="w-3.5 h-3.5" />
-                    </button>
-                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => openTheater(idx)}
+                    title="Open Theater Mode"
+                    aria-label="Open Theater Mode"
+                    className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/65 hover:bg-[#8500F5] text-white flex items-center justify-center transition-colors"
+                  >
+                    <Maximize2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
 
                 <div className="p-4 flex-1 flex flex-col justify-between">
@@ -344,30 +350,50 @@ export default function VideosPage() {
         </div>
       )}
 
+      {/* Locked Next-Batch Gate (hidden until unlocked) */}
+      {!loading && (lockedCount > 0 || hasMore) ? (
+        <div className="mt-6 rounded-3xl bg-white border border-purple-200 p-6 text-center shadow-sm flex flex-col items-center gap-3">
+          <span className="text-[11px] uppercase tracking-wider font-bold text-purple-900/50">
+            {nextUnlockIsSponsor ? "Sponsored Unlock" : "Community Share Unlock"} &bull; +
+            {lockedCount} more hidden
+          </span>
+          <p className="text-base font-extrabold text-[#43008A]">
+            {nextUnlockIsSponsor
+              ? `Explore our Sponsored Partner to unlock the next ${batchSize} videos!`
+              : `Share our site with friends or groups to unlock the next ${batchSize} videos!`}
+          </p>
+          {nextUnlockIsSponsor ? (
+            <AdPlacement
+              placementId="videos_hero"
+              enabled={Boolean(settings?.adsterra.enabled && settings?.adsterra.directLinkUrl)}
+              directLinkUrl={settings?.adsterra.directLinkUrl}
+              label={`Explore Sponsored Partner (+${batchSize} Videos)`}
+              onAfterClick={handleSponsorUnlock}
+              className="px-6 py-3 rounded-full cta-gradient text-white text-xs font-bold flex items-center gap-2 shadow-lg hover:scale-[1.02] transition-transform"
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                trackSiteInteraction({ action: "unlock_modal_open", section: "videos", label: "boundary_share_btn" });
+                setUnlockOpen(true);
+              }}
+              className="px-6 py-3 rounded-full cta-gradient text-white text-xs font-bold flex items-center gap-2 shadow-lg hover:scale-[1.02] transition-transform"
+            >
+              <Lock className="w-4 h-4" />
+              <span>Share to Unlock +{batchSize} Videos</span>
+            </button>
+          )}
+        </div>
+      ) : null}
+
       {settings?.adsterra.enabled && settings.adsterra.inlineBannerHtml ? (
         <div className="mt-6">
           <AdSlot html={settings.adsterra.inlineBannerHtml} label="Sponsored" />
         </div>
       ) : null}
 
-      <div ref={sentinelRef} className="mt-8 flex justify-center">
-        {hasMore ? (
-          <button
-            type="button"
-            onClick={() => {
-              const nextPage = page + 1;
-              trackSiteInteraction({ action: "load_more", section: "videos", label: `page_${nextPage}` });
-              setPage(nextPage);
-              loadVideos(activeCategory, nextPage, true, false);
-            }}
-            disabled={loadingMore}
-            className="px-6 py-2.5 rounded-full bg-white border border-purple-200 text-[#43008A] text-xs font-bold flex items-center gap-2 shadow-sm hover:border-[#7200D9]"
-          >
-            <RefreshCw className={`w-4 h-4 ${loadingMore ? "animate-spin" : ""}`} />
-            <span>{loadingMore ? "Loading more videos..." : "Load More Videos"}</span>
-          </button>
-        ) : null}
-      </div>
+      <div ref={sentinelRef} className="h-1" />
 
       {/* Theater Modal Player */}
       {activeVideo && playerIndex !== null ? (
