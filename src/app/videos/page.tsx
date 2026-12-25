@@ -43,14 +43,6 @@ export default function VideosPage() {
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    try {
-      const saved = Number(localStorage.getItem(LOCAL_SHARE_BATCHES_KEY) || "0");
-      if (Number.isFinite(saved) && saved > 0) setLocalBatches(saved);
-      const savedSponsor = Number(localStorage.getItem(LOCAL_VIDEO_SPONSOR_BATCHES_KEY) || "0");
-      if (Number.isFinite(savedSponsor) && savedSponsor > 0) setSponsorBatches(savedSponsor);
-    } catch {
-      // ignore
-    }
     fetch("/api/referrals")
       .then((r) => r.json())
       .then((d) => setStats(d))
@@ -58,15 +50,7 @@ export default function VideosPage() {
   }, []);
 
   function handleSponsorUnlock() {
-    setSponsorBatches((prev) => {
-      const next = prev + 1;
-      try {
-        localStorage.setItem(LOCAL_VIDEO_SPONSOR_BATCHES_KEY, String(next));
-      } catch {
-        // ignore
-      }
-      return next;
-    });
+    setSponsorBatches((prev) => prev + 1);
   }
 
   const loadVideos = useCallback(
@@ -107,12 +91,9 @@ export default function VideosPage() {
     loadVideos(activeCategory, 1, false, false);
   }, [activeCategory, loadVideos]);
 
-  const baseLimit = settings?.initialVideoLimit ?? 10;
+  const baseLimit = settings?.initialVideoLimit ?? 20;
   const batchSize = settings?.videoBatchSize ?? 10;
-  const unlockedLimit = Math.max(
-    (stats?.unlockedVideoCount ?? baseLimit) + sponsorBatches * batchSize,
-    baseLimit + (localBatches + sponsorBatches) * batchSize
-  );
+  const unlockedLimit = baseLimit + (localBatches + sponsorBatches) * batchSize;
   const nextUnlockIsSponsor = sponsorBatches <= localBatches;
   const unlockedItems = items.slice(0, unlockedLimit);
   const lockedCount = Math.max(0, items.length - unlockedItems.length);
@@ -516,9 +497,9 @@ export default function VideosPage() {
           title: activeVideo?.title || items[0]?.title,
           imageUrl: activeVideo?.thumbnailUrl || items[0]?.thumbnailUrl,
         }}
-        onUnlocked={(next, batches) => {
+        onUnlocked={(next) => {
           setStats(next);
-          setLocalBatches(batches);
+          setLocalBatches((prev) => prev + 1);
         }}
       />
     </div>

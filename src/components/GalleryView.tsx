@@ -40,14 +40,6 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    try {
-      const savedShare = Number(localStorage.getItem(LOCAL_SHARE_BATCHES_KEY) || "0");
-      if (Number.isFinite(savedShare) && savedShare > 0) setLocalBatches(savedShare);
-      const savedSponsor = Number(localStorage.getItem(LOCAL_SPONSOR_BATCHES_KEY) || "0");
-      if (Number.isFinite(savedSponsor) && savedSponsor > 0) setSponsorBatches(savedSponsor);
-    } catch {
-      // ignore
-    }
     const refQuery = initialRef ? `?ref=${encodeURIComponent(initialRef)}` : "";
     fetch(`/api/referrals${refQuery}`)
       .then((r) => r.json())
@@ -56,15 +48,7 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
   }, [initialRef]);
 
   function handleSponsorUnlock() {
-    setSponsorBatches((prev) => {
-      const next = prev + 1;
-      try {
-        localStorage.setItem(LOCAL_SPONSOR_BATCHES_KEY, String(next));
-      } catch {
-        // ignore
-      }
-      return next;
-    });
+    setSponsorBatches((prev) => prev + 1);
   }
 
   const loadGallery = useCallback(
@@ -106,12 +90,9 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
     loadGallery(activeCategory, 1, false, false);
   }, [activeCategory, loadGallery]);
 
-  const baseLimit = settings?.initialGalleryLimit ?? 10;
+  const baseLimit = settings?.initialGalleryLimit ?? 20;
   const batchSize = settings?.galleryBatchSize ?? 10;
-  const unlockedLimit = Math.max(
-    (stats?.unlockedGalleryCount ?? baseLimit) + sponsorBatches * batchSize,
-    baseLimit + (localBatches + sponsorBatches) * batchSize
-  );
+  const unlockedLimit = baseLimit + (localBatches + sponsorBatches) * batchSize;
   const validItems = items.filter((i) => !failedUrls.has(i.url));
   const nextUnlockIsSponsor = sponsorBatches <= localBatches;
   const unlockedItems = validItems.slice(0, unlockedLimit);
@@ -485,9 +466,9 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
           title: lockedShareItem?.title || activeItem?.title || items[0]?.title,
           imageUrl: lockedShareItem?.url || activeItem?.url || items[0]?.url,
         }}
-        onUnlocked={(next, batches) => {
+        onUnlocked={(next) => {
           setStats(next);
-          setLocalBatches(batches);
+          setLocalBatches((prev) => prev + 1);
           setShowNextLockedPreview(false);
         }}
       />

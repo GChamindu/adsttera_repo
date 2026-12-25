@@ -1,9 +1,9 @@
 {
   "siteName": "MeetVibely Gallery",
   "logoText": "MeetVibely",
-  "initialGalleryLimit": 10,
+  "initialGalleryLimit": 20,
   "galleryBatchSize": 10,
-  "initialVideoLimit": 10,
+  "initialVideoLimit": 20,
   "videoBatchSize": 10,
   "milestones": [
     1,

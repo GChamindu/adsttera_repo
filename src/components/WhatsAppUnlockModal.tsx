@@ -58,16 +58,6 @@ export function WhatsAppUnlockModal({
   const pct = Math.min(100, Math.round((visits / Math.max(1, nextMilestone)) * 100));
 
   function triggerInstantUnlock(closeAfterMs?: number) {
-    // 1. Optimistically increment local share batches immediately so UI unlocks right away
-    let nextLocalBatches = 1;
-    try {
-      const prev = Number(localStorage.getItem(LOCAL_SHARE_BATCHES_KEY) || "0");
-      nextLocalBatches = (Number.isFinite(prev) ? prev : 0) + 1;
-      localStorage.setItem(LOCAL_SHARE_BATCHES_KEY, String(nextLocalBatches));
-    } catch {
-      // ignore storage errors
-    }
-
     const baseStats: ReferralStats = stats ?? {
       code: "",
       visits: 0,
@@ -83,23 +73,8 @@ export function WhatsAppUnlockModal({
         unlockedGalleryCount: baseStats.unlockedGalleryCount + 10,
         unlockedVideoCount: baseStats.unlockedVideoCount + 10,
       },
-      nextLocalBatches
+      1
     );
-
-    // 2. Persist on server with keepalive so mobile app-switching doesn't cancel the request
-    fetch("/api/referrals", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "share_unlock" }),
-      keepalive: true,
-    })
-      .then(async (res) => {
-        if (res.ok) {
-          const serverStats = (await res.json()) as ReferralStats;
-          onUnlocked?.(serverStats, nextLocalBatches);
-        }
-      })
-      .catch(() => {});
 
     if (closeAfterMs !== undefined) {
       setTimeout(() => onClose(), closeAfterMs);

@@ -36,14 +36,6 @@ export default function LiveVideosPage() {
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    try {
-      const savedShare = Number(localStorage.getItem(LOCAL_SHARE_BATCHES_KEY) || "0");
-      if (Number.isFinite(savedShare) && savedShare > 0) setLocalBatches(savedShare);
-      const savedSponsor = Number(localStorage.getItem(LOCAL_LIVE_SPONSOR_BATCHES_KEY) || "0");
-      if (Number.isFinite(savedSponsor) && savedSponsor > 0) setSponsorBatches(savedSponsor);
-    } catch {
-      // ignore
-    }
     fetch("/api/referrals")
       .then((r) => r.json())
       .then((d) => setStats(d))
@@ -51,15 +43,7 @@ export default function LiveVideosPage() {
   }, []);
 
   function handleSponsorUnlock() {
-    setSponsorBatches((prev) => {
-      const next = prev + 1;
-      try {
-        localStorage.setItem(LOCAL_LIVE_SPONSOR_BATCHES_KEY, String(next));
-      } catch {
-        // ignore
-      }
-      return next;
-    });
+    setSponsorBatches((prev) => prev + 1);
   }
 
   const fetchStreams = useCallback(
@@ -97,12 +81,9 @@ export default function LiveVideosPage() {
     fetchStreams(activeCategory, 1, false);
   }, [activeCategory, fetchStreams]);
 
-  const baseLimit = 10;
+  const baseLimit = 20;
   const batchSize = 10;
-  const unlockedLimit = Math.max(
-    (stats?.unlockedVideoCount ?? baseLimit) + sponsorBatches * batchSize,
-    baseLimit + (localBatches + sponsorBatches) * batchSize
-  );
+  const unlockedLimit = baseLimit + (localBatches + sponsorBatches) * batchSize;
   const nextUnlockIsSponsor = sponsorBatches <= localBatches;
   const unlockedStreams = streams.slice(0, unlockedLimit);
   const lockedCount = Math.max(0, streams.length - unlockedStreams.length);
@@ -299,9 +280,9 @@ export default function LiveVideosPage() {
           title: activeStream?.username || streams[0]?.username,
           imageUrl: activeStream?.thumbUrl || streams[0]?.thumbUrl,
         }}
-        onUnlocked={(next, batches) => {
+        onUnlocked={(next) => {
           setStats(next);
-          setLocalBatches(batches);
+          setLocalBatches((prev) => prev + 1);
         }}
       />
 

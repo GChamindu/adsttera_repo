@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import Script from "next/script";
 import "./globals.css";
 import { Navbar } from "@/components/Navbar";
@@ -7,19 +8,30 @@ import { getExternalAlbumPhotos } from "@/lib/external-feeds";
 import { AdSlot } from "@/components/AdSlot";
 import Link from "next/link";
 
-function getSiteBaseUrl(): URL {
-  const host =
+async function getSiteBaseUrl(): Promise<URL> {
+  try {
+    const h = await headers();
+    const host = h.get("x-forwarded-host") || h.get("host");
+    const proto = h.get("x-forwarded-proto") || (host?.includes("localhost") ? "http" : "https");
+    if (host) {
+      return new URL(`${proto}://${host}`);
+    }
+  } catch {
+    // fallback during static build
+  }
+  const fallback =
     process.env.NEXT_PUBLIC_SITE_URL ||
     (process.env.VERCEL_PROJECT_PRODUCTION_URL
       ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
       : process.env.VERCEL_URL
       ? `https://${process.env.VERCEL_URL}`
       : "http://localhost:3001");
-  return new URL(host);
+  return new URL(fallback);
 }
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = getSettings();
+  const baseUrl = await getSiteBaseUrl();
   let featured: { title?: string; caption?: string; url?: string } | undefined;
   try {
     const photos = await Promise.race([
@@ -39,12 +51,15 @@ export async function generateMetadata(): Promise<Metadata> {
     featured?.caption ||
     "Unlock exclusive photos, trending HD videos & live 1-on-1 cams. Share to unlock +10!"
   ).slice(0, 155);
-  const ogImage = `/api/og?title=${encodeURIComponent(title)}&subtitle=${encodeURIComponent(
-    description
-  )}${featured?.url ? `&img=${encodeURIComponent(featured.url)}` : ""}`;
+  const ogImage = new URL(
+    `/api/og?title=${encodeURIComponent(title)}&subtitle=${encodeURIComponent(description)}${
+      featured?.url ? `&img=${encodeURIComponent(featured.url)}` : ""
+    }`,
+    baseUrl
+  ).toString();
 
   return {
-    metadataBase: getSiteBaseUrl(),
+    metadataBase: baseUrl,
     referrer: "no-referrer",
     title,
     description,
@@ -53,7 +68,7 @@ export async function generateMetadata(): Promise<Metadata> {
       description,
       type: "website",
       siteName: settings.siteName,
-      images: [{ url: ogImage, width: 1200, height: 630, alt: title }],
+      images: [{ url: ogImage, width: 1200, height: 630, type: "image/png", alt: title }],
     },
     twitter: {
       card: "summary_large_image",
