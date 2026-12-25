@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, ExternalLink, Film, Lock, Maximize2, Play, RefreshCw, Shuffle, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Film, Lock, Maximize2, Play, RefreshCw, Shuffle, X } from "lucide-react";
 import type { MediaItem, ReferralStats, SiteSettings } from "@/lib/types";
 import { AdSlot } from "@/components/AdSlot";
+import { AdPlacement } from "@/components/advertising/AdPlacement";
 import { LOCAL_SHARE_BATCHES_KEY, WhatsAppUnlockModal } from "@/components/WhatsAppUnlockModal";
 import { showSiteAlert } from "@/components/GlobalAlert";
 
@@ -206,17 +207,12 @@ export default function VideosPage() {
                 <span>Unlock +{settings?.videoBatchSize ?? 10} More</span>
               </button>
             ) : null}
-            {settings?.adsterra.enabled && settings.adsterra.directLinkUrl ? (
-              <a
-                href={settings.adsterra.directLinkUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                <span>VIP Partner</span>
-              </a>
-            ) : null}
+            <AdPlacement
+              placementId="videos_hero"
+              enabled={Boolean(settings?.adsterra.enabled && settings?.adsterra.directLinkUrl)}
+              directLinkUrl={settings?.adsterra.directLinkUrl}
+              label="VIP Partner"
+            />
           </div>
         </div>
       </section>

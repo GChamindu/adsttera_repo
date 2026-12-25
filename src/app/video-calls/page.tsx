@@ -5,7 +5,6 @@ import {
   AlertCircle,
   Camera,
   CameraOff,
-  ExternalLink,
   Mic,
   MicOff,
   Phone,
@@ -18,6 +17,7 @@ import {
 import type { SiteSettings } from "@/lib/types";
 import type { LiveStreamItem } from "@/lib/external-feeds";
 import { AdSlot } from "@/components/AdSlot";
+import { AdPlacement } from "@/components/advertising/AdPlacement";
 
 type CallStage = "idle" | "incoming" | "active" | "busy" | "ended";
 
@@ -310,17 +310,13 @@ export default function VideoCallsPage() {
                 <RefreshCw className="w-4 h-4" />
                 <span>Try Another Girl Now</span>
               </button>
-              {settings?.adsterra.enabled && settings.adsterra.directLinkUrl ? (
-                <a
-                  href={settings.adsterra.directLinkUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full py-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span>Unlock Unlimited VIP Cam</span>
-                </a>
-              ) : null}
+              <AdPlacement
+                placementId="video_calls_busy"
+                enabled={Boolean(settings?.adsterra.enabled && settings?.adsterra.directLinkUrl)}
+                directLinkUrl={settings?.adsterra.directLinkUrl}
+                label="Unlock Unlimited VIP Cam"
+                className="w-full py-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
+              />
             </div>
           ) : null}
 

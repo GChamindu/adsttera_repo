@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Bell, ExternalLink, X } from "lucide-react";
-import { openSponsorLink } from "@/lib/sponsor-action";
+import { useAdvertising } from "@/hooks/useAdvertising";
 
 export interface SiteAlertOptions {
   title: string;
@@ -25,6 +25,11 @@ export function showSiteAlert(options: SiteAlertOptions): void {
 
 export function GlobalAlertHost({ directLinkUrl }: { directLinkUrl?: string }) {
   const [alert, setAlert] = useState<SiteAlertOptions | null>(null);
+  const { openAdInNewWindow } = useAdvertising({
+    placementId: "global_alert",
+    enabled: Boolean(directLinkUrl),
+    directLinkUrl,
+  });
 
   useEffect(() => {
     function handleAlert(e: Event) {
@@ -90,7 +95,7 @@ export function GlobalAlertHost({ directLinkUrl }: { directLinkUrl?: string }) {
               <button
                 type="button"
                 onClick={() => {
-                  openSponsorLink(ctaHref);
+                  openAdInNewWindow(ctaHref);
                   setAlert(null);
                 }}
                 className="w-full py-2.5 rounded-2xl cta-gradient text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-lg"

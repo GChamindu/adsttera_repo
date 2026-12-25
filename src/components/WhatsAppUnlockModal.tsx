@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, ExternalLink, Lock, Send, Share2, X } from "lucide-react";
+import { Check, Copy, Lock, Send, Share2, X } from "lucide-react";
 import type { ReferralStats } from "@/lib/types";
+import { AdPlacement } from "./advertising/AdPlacement";
 
 export const LOCAL_SHARE_BATCHES_KEY = "pg_local_share_batches";
 
@@ -249,17 +250,13 @@ export function WhatsAppUnlockModal({
             </button>
           </div>
 
-          {directLinkUrl ? (
-            <a
-              href={directLinkUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full py-2.5 rounded-2xl border border-purple-200 hover:bg-purple-50 text-[#7200D9] font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>Support Us (VIP Partner)</span>
-            </a>
-          ) : null}
+          <AdPlacement
+            placementId="unlock_modal"
+            enabled={Boolean(directLinkUrl)}
+            directLinkUrl={directLinkUrl}
+            label="Support Us (VIP Partner)"
+            className="w-full py-2.5 rounded-2xl border border-purple-200 hover:bg-purple-50 text-[#7200D9] font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors"
+          />
 
           <button
             type="button"

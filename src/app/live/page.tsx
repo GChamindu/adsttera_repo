@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Eye, ExternalLink, PhoneCall, Radio, RefreshCw, Shuffle, Volume2, VolumeX, X } from "lucide-react";
+import { Eye, PhoneCall, Radio, RefreshCw, Shuffle, Volume2, VolumeX, X } from "lucide-react";
 import type { SiteSettings } from "@/lib/types";
 import type { LiveStreamItem } from "@/lib/external-feeds";
 import { AdSlot } from "@/components/AdSlot";
+import { AdPlacement } from "@/components/advertising/AdPlacement";
 import { showSiteAlert } from "@/components/GlobalAlert";
 
 interface LiveCategoryOption {
@@ -117,17 +118,12 @@ export default function LiveVideosPage() {
               <PhoneCall className="w-4 h-4" />
               <span>Start 1-on-1 Call</span>
             </Link>
-            {settings?.adsterra.enabled && settings.adsterra.directLinkUrl ? (
-              <a
-                href={settings.adsterra.directLinkUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                <span>VIP Partner</span>
-              </a>
-            ) : null}
+            <AdPlacement
+              placementId="live_hero"
+              enabled={Boolean(settings?.adsterra.enabled && settings?.adsterra.directLinkUrl)}
+              directLinkUrl={settings?.adsterra.directLinkUrl}
+              label="VIP Partner"
+            />
           </div>
         </div>
       </section>
@@ -293,16 +289,13 @@ export default function LiveVideosPage() {
                 <PhoneCall className="w-4 h-4" />
                 <span>Private 1-on-1 Video Call</span>
               </Link>
-              {settings?.adsterra.enabled && settings.adsterra.directLinkUrl ? (
-                <a
-                  href={settings.adsterra.directLinkUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 text-xs font-bold"
-                >
-                  VIP Access
-                </a>
-              ) : null}
+              <AdPlacement
+                placementId="live_modal"
+                enabled={Boolean(settings?.adsterra.enabled && settings?.adsterra.directLinkUrl)}
+                directLinkUrl={settings?.adsterra.directLinkUrl}
+                label="VIP Access"
+                className="px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 text-xs font-bold flex items-center gap-1.5"
+              />
             </div>
           </div>
         </div>
