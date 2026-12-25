@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import "./globals.css";
 import { Navbar } from "@/components/Navbar";
 import { getSettings } from "@/lib/media-registry";
@@ -102,7 +103,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </footer>
 
         {settings.adsterra.enabled && settings.adsterra.socialBarScriptUrl ? (
-          <script src={settings.adsterra.socialBarScriptUrl} async />
+          <Script src={settings.adsterra.socialBarScriptUrl} strategy="afterInteractive" />
         ) : null}
       </body>
     </html>
