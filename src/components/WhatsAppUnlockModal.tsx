@@ -29,7 +29,12 @@ export function WhatsAppUnlockModal({
 
   if (!open) return null;
 
-  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const defaultSiteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://sex.katta.lk").replace(/\/+$/, "");
+  const rawOrigin = typeof window !== "undefined" ? window.location.origin : "";
+  const origin =
+    rawOrigin && !/^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?$/i.test(rawOrigin)
+      ? rawOrigin
+      : defaultSiteUrl;
   const slugBase = (shareContext?.title || "exclusive-vip-collection")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
@@ -46,13 +51,13 @@ export function WhatsAppUnlockModal({
     needsExplicitImageParam = false;
   }
 
-  const urlObj = new URL(sharePath, origin || "https://example.com");
+  const urlObj = new URL(sharePath, origin);
   if (stats?.code) urlObj.searchParams.set("ref", stats.code);
   if (needsExplicitImageParam) {
     if (shareContext?.type) urlObj.searchParams.set("type", shareContext.type);
     if (shareContext?.imageUrl) urlObj.searchParams.set("img", shareContext.imageUrl);
   }
-  const referralUrl = origin ? urlObj.toString() : "";
+  const referralUrl = urlObj.toString();
 
   const shareText = `🔥 Exclusive Sri Lankan & Global Photos + HD Videos! Join now via my VIP link and unlock +10 bonus items:\n${referralUrl}`;
   const waHref = `https://wa.me/?text=${encodeURIComponent(shareText)}`;

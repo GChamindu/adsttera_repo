@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { getSettings } from "@/lib/media-registry";
 import { getLiveCamStreams } from "@/lib/external-feeds";
+import { getSiteBaseUrl } from "@/lib/site-url";
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = getSettings();
+  const baseUrl = await getSiteBaseUrl();
   let featured: { countryFlag?: string; username?: string; viewersCount?: number; thumbUrl?: string } | undefined;
   try {
     const streams = await Promise.race([
@@ -25,9 +27,12 @@ export async function generateMetadata(): Promise<Metadata> {
       ? `Join ${featured.username} (${featured.viewersCount} watching) & start a 1-on-1 live video call.`
       : `Watch live cam streams and start 1-on-1 video calls on ${settings.logoText}.`
   ).slice(0, 155);
-  const ogImage = `/api/og?title=${encodeURIComponent(title)}&subtitle=${encodeURIComponent(
-    description
-  )}${featured?.thumbUrl ? `&img=${encodeURIComponent(featured.thumbUrl)}` : ""}`;
+  const ogImage = new URL(
+    `/api/og?title=${encodeURIComponent(title)}&subtitle=${encodeURIComponent(description)}${
+      featured?.thumbUrl ? `&img=${encodeURIComponent(featured.thumbUrl)}` : ""
+    }`,
+    baseUrl
+  ).toString();
 
   return {
     title,
@@ -35,9 +40,19 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       title,
       description,
+      url: new URL("/live", baseUrl).toString(),
       type: "website",
       siteName: settings.siteName,
-      images: [{ url: ogImage, width: 1200, height: 630, alt: title }],
+      images: [
+        {
+          url: ogImage,
+          secureUrl: ogImage.startsWith("https://") ? ogImage : undefined,
+          width: 1200,
+          height: 630,
+          type: "image/jpeg",
+          alt: title,
+        },
+      ],
     },
     twitter: {
       card: "summary_large_image",
@@ -51,4 +66,3 @@ export async function generateMetadata(): Promise<Metadata> {
 export default function LiveLayout({ children }: { children: React.ReactNode }) {
   return children;
 }
-
