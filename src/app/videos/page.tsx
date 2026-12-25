@@ -476,6 +476,11 @@ export default function VideosPage() {
         onClose={() => setUnlockOpen(false)}
         stats={stats}
         directLinkUrl={settings?.adsterra.enabled ? settings.adsterra.directLinkUrl : undefined}
+        shareContext={{
+          title: activeVideo?.title || items[0]?.title,
+          imageUrl: activeVideo?.thumbnailUrl || items[0]?.thumbnailUrl,
+        }}
+        onUnlocked={(next) => setStats(next)}
       />
     </div>
   );

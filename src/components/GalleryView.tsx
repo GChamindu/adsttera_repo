@@ -385,6 +385,11 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
         onClose={() => setUnlockOpen(false)}
         stats={stats}
         directLinkUrl={settings?.adsterra.enabled ? settings.adsterra.directLinkUrl : undefined}
+        shareContext={{
+          title: activeItem?.title || items[0]?.title,
+          imageUrl: activeItem?.url || items[0]?.url,
+        }}
+        onUnlocked={(next) => setStats(next)}
       />
     </div>
   );

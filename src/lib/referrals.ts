@@ -7,6 +7,7 @@ interface ReferralRecord {
   code: string;
   ownerVisitorId: string;
   visitors: string[]; // unique visitor hashes to prevent self-referrals & repeat visits
+  shareBonusBatches?: number;
   createdAt: string;
 }
 
@@ -54,10 +55,25 @@ export function recordReferralVisit(code: string, visitorHash: string): boolean 
   return true;
 }
 
-export function getReferralStats(code: string): ReferralStats {
+export function recordShareUnlock(code: string): number {
+  const cleanCode = code.trim().toLowerCase();
+  if (!cleanCode) return 0;
+
+  const store = readReferrals();
+  const record = store[cleanCode];
+  if (!record) return 1;
+
+  record.shareBonusBatches = (record.shareBonusBatches ?? 0) + 1;
+  writeReferrals(store);
+  return record.shareBonusBatches;
+}
+
+export function getReferralStats(code: string, cookieShareBatches = 0): ReferralStats {
   const settings = getSettings();
   const store = readReferrals();
-  const visits = store[code]?.visitors.length ?? 0;
+  const record = store[code];
+  const visits = record?.visitors.length ?? 0;
+  const shareBatches = Math.max(record?.shareBonusBatches ?? 0, cookieShareBatches);
 
   let completedMilestones = 0;
   let nextMilestone: number | null = null;
@@ -69,11 +85,13 @@ export function getReferralStats(code: string): ReferralStats {
     }
   }
 
+  const totalBatches = completedMilestones + shareBatches;
+
   return {
     code,
     visits,
-    unlockedGalleryCount: settings.initialGalleryLimit + completedMilestones * settings.galleryBatchSize,
-    unlockedVideoCount: settings.initialVideoLimit + completedMilestones * settings.videoBatchSize,
+    unlockedGalleryCount: settings.initialGalleryLimit + totalBatches * settings.galleryBatchSize,
+    unlockedVideoCount: settings.initialVideoLimit + totalBatches * settings.videoBatchSize,
     nextMilestone,
     progressToNext: nextMilestone ? Math.min(visits, nextMilestone) : visits,
   };

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, ExternalLink, Lock, Share2, X } from "lucide-react";
+import { Check, Copy, ExternalLink, Lock, Send, Share2, X } from "lucide-react";
 import type { ReferralStats } from "@/lib/types";
 
 interface WhatsAppUnlockModalProps {
@@ -9,6 +9,8 @@ interface WhatsAppUnlockModalProps {
   onClose: () => void;
   stats: ReferralStats | null;
   directLinkUrl?: string;
+  shareContext?: { title?: string; imageUrl?: string };
+  onUnlocked?: (nextStats: ReferralStats) => void;
 }
 
 export function WhatsAppUnlockModal({
@@ -16,27 +18,76 @@ export function WhatsAppUnlockModal({
   onClose,
   stats,
   directLinkUrl,
+  shareContext,
+  onUnlocked,
 }: WhatsAppUnlockModalProps) {
   const [copied, setCopied] = useState(false);
+  const [unlocking, setUnlocking] = useState(false);
 
   if (!open) return null;
 
   const origin = typeof window !== "undefined" ? window.location.origin : "";
-  const referralUrl = stats?.code ? `${origin}/?ref=${stats.code}` : origin;
+  const urlObj = new URL(origin || "https://example.com");
+  if (stats?.code) urlObj.searchParams.set("ref", stats.code);
+  if (shareContext?.imageUrl) urlObj.searchParams.set("img", shareContext.imageUrl);
+  if (shareContext?.title) urlObj.searchParams.set("title", shareContext.title);
+  const referralUrl = origin ? urlObj.toString() : "";
+
   const shareText = `🔥 Exclusive Sri Lankan & Global Photos + HD Videos! Join now via my VIP link and unlock +10 bonus items: ${referralUrl}`;
   const waHref = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+  const tgHref = `https://t.me/share/url?url=${encodeURIComponent(referralUrl)}&text=${encodeURIComponent(
+    shareText
+  )}`;
 
-  const nextMilestone = stats?.nextMilestone ?? 5;
+  const nextMilestone = stats?.nextMilestone ?? 1;
   const visits = stats?.visits ?? 0;
   const pct = Math.min(100, Math.round((visits / Math.max(1, nextMilestone)) * 100));
+
+  async function confirmShareUnlock() {
+    if (unlocking) return;
+    setUnlocking(true);
+    try {
+      const res = await fetch("/api/referrals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "share_unlock" }),
+      });
+      if (res.ok) {
+        const nextStats = (await res.json()) as ReferralStats;
+        onUnlocked?.(nextStats);
+      }
+    } catch {
+      // ignore network error
+    } finally {
+      setUnlocking(false);
+    }
+  }
 
   async function handleCopy() {
     try {
       await navigator.clipboard.writeText(referralUrl);
       setCopied(true);
+      await confirmShareUnlock();
       setTimeout(() => setCopied(false), 2000);
     } catch {
       // ignore clipboard errors
+    }
+  }
+
+  async function handleNativeShare() {
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({
+          title: shareContext?.title || "MeetVibely VIP Gallery",
+          text: shareText,
+          url: referralUrl,
+        });
+        await confirmShareUnlock();
+        onClose();
+        return;
+      } catch {
+        // user cancelled native share
+      }
     }
   }
 
@@ -54,8 +105,8 @@ export function WhatsAppUnlockModal({
               <Lock className="w-5 h-5 text-[#FF1493]" />
             </span>
             <div>
-              <h3 className="font-bold text-lg leading-tight">Unlock More Content</h3>
-              <p className="text-xs text-white/80">Invite friends to grow the community</p>
+              <h3 className="font-bold text-lg leading-tight">Share to Unlock +10</h3>
+              <p className="text-xs text-white/80">Share with friends or groups to unlock now</p>
             </div>
           </div>
           <button
@@ -70,15 +121,14 @@ export function WhatsAppUnlockModal({
 
         <div className="p-6 space-y-4">
           <p className="text-sm text-purple-950/80 leading-relaxed">
-            This batch unlocks automatically when <strong>{nextMilestone}</strong> friends visit
-            using your personal referral link. Visits are verified by the server to keep things
-            fair.
+            Share your invite link on <strong>WhatsApp, Telegram, or Social Media</strong> to
+            instantly unlock <strong>+10 more</strong> photos and videos!
           </p>
 
           {/* Progress Bar */}
           <div className="rounded-2xl bg-[#FAF7FF] border border-purple-100 p-4">
             <div className="flex items-center justify-between text-xs font-bold text-[#43008A] mb-2">
-              <span>Verified Referral Visits</span>
+              <span>Referral Progress</span>
               <span>
                 {visits} / {nextMilestone}
               </span>
@@ -105,7 +155,7 @@ export function WhatsAppUnlockModal({
               className="px-3.5 py-2.5 rounded-xl bg-purple-100 hover:bg-purple-200 text-[#43008A] text-xs font-bold flex items-center gap-1.5 transition-colors"
             >
               {copied ? <Check className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}
-              <span>{copied ? "Copied" : "Copy"}</span>
+              <span>{copied ? "Unlocked!" : "Copy"}</span>
             </button>
           </div>
 
@@ -114,11 +164,40 @@ export function WhatsAppUnlockModal({
             href={waHref}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => {
+              confirmShareUnlock();
+              setTimeout(() => onClose(), 800);
+            }}
             className="w-full py-3 rounded-2xl bg-[#25D366] hover:bg-[#1fb857] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-green-500/20 transition-all"
           >
             <Share2 className="w-4 h-4" />
-            <span>Share Invite on WhatsApp</span>
+            <span>Share on WhatsApp (+10 Unlock)</span>
           </a>
+
+          {/* Telegram / Social Share */}
+          <div className="grid grid-cols-2 gap-2">
+            <a
+              href={tgHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => {
+                confirmShareUnlock();
+                setTimeout(() => onClose(), 800);
+              }}
+              className="py-2.5 rounded-2xl bg-[#0088cc] hover:bg-[#0077b5] text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>Telegram</span>
+            </a>
+            <button
+              type="button"
+              onClick={handleNativeShare}
+              className="py-2.5 rounded-2xl bg-purple-100 hover:bg-purple-200 text-[#43008A] font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              <span>More Apps</span>
+            </button>
+          </div>
 
           {directLinkUrl ? (
             <a
@@ -128,14 +207,14 @@ export function WhatsAppUnlockModal({
               className="w-full py-2.5 rounded-2xl border border-purple-200 hover:bg-purple-50 text-[#7200D9] font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors"
             >
               <ExternalLink className="w-3.5 h-3.5" />
-              <span>Support Us (Sponsored Partner)</span>
+              <span>Support Us (VIP Partner)</span>
             </a>
           ) : null}
 
           <button
             type="button"
             onClick={onClose}
-            className="w-full py-2.5 text-xs font-semibold text-purple-900/60 hover:text-[#7200D9] transition-colors"
+            className="w-full py-2 text-xs font-semibold text-purple-900/60 hover:text-[#7200D9] transition-colors"
           >
             Continue browsing unlocked content
           </button>
@@ -144,4 +223,3 @@ export function WhatsAppUnlockModal({
     </div>
   );
 }
-

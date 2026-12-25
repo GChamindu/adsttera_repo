@@ -7,28 +7,44 @@ import { AdSlot } from "@/components/AdSlot";
 import { GlobalAlertHost } from "@/components/GlobalAlert";
 import Link from "next/link";
 
+function getSiteBaseUrl(): URL {
+  const host =
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : "http://localhost:3001");
+  return new URL(host);
+}
+
 export async function generateMetadata(): Promise<Metadata> {
   const settings = getSettings();
   let featured: { title?: string; caption?: string; url?: string } | undefined;
   try {
     const photos = await Promise.race([
       getExternalAlbumPhotos(false, 1),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 1800)),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 1500)),
     ]);
     featured = photos[0];
   } catch {
     featured = undefined;
   }
 
-  const title = featured?.title
-    ? `${featured.title} | ${settings.siteName}`
-    : `${settings.siteName} — Exclusive Sri Lankan & Global Gallery & Videos`;
-  const description =
+  const rawTitle = featured?.title
+    ? `${featured.title} | ${settings.logoText}`
+    : `${settings.logoText} — Exclusive Photos & HD Videos`;
+  const title = rawTitle.slice(0, 58);
+  const description = (
     featured?.caption ||
-    "Unlock exclusive photos, trending HD videos, and live 1-on-1 cam streams. Share with friends to unlock +10 more!";
-  const ogImage = featured?.url;
+    "Unlock exclusive photos, trending HD videos & live 1-on-1 cams. Share to unlock +10!"
+  ).slice(0, 155);
+  const ogImage = `/api/og?title=${encodeURIComponent(title)}&subtitle=${encodeURIComponent(
+    description
+  )}${featured?.url ? `&img=${encodeURIComponent(featured.url)}` : ""}`;
 
   return {
+    metadataBase: getSiteBaseUrl(),
     title,
     description,
     openGraph: {
@@ -36,17 +52,13 @@ export async function generateMetadata(): Promise<Metadata> {
       description,
       type: "website",
       siteName: settings.siteName,
-      ...(ogImage
-        ? {
-            images: [{ url: ogImage, width: 1200, height: 630, alt: title }],
-          }
-        : {}),
+      images: [{ url: ogImage, width: 1200, height: 630, alt: title }],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      ...(ogImage ? { images: [ogImage] } : {}),
+      images: [ogImage],
     },
   };
 }

@@ -15,13 +15,17 @@ export async function generateMetadata(): Promise<Metadata> {
     featured = undefined;
   }
 
-  const title = featured?.title
-    ? `${featured.title} | ${settings.siteName} Videos`
-    : `Trending Videos | ${settings.siteName}`;
-  const description = featured
-    ? `Watch "${featured.title}" (${featured.duration || "HD"}) and 150+ trending videos right on ${settings.siteName}.`
-    : `Watch trending HD videos and unlock +10 more by sharing with friends.`;
-  const ogImage = featured?.thumbnailUrl;
+  const title = (
+    featured?.title ? `${featured.title} | ${settings.logoText}` : `Trending Videos | ${settings.logoText}`
+  ).slice(0, 58);
+  const description = (
+    featured
+      ? `Watch "${featured.title}" (${featured.duration || "HD"}) and 150+ trending videos on ${settings.logoText}.`
+      : `Watch trending HD videos and unlock +10 more by sharing with friends.`
+  ).slice(0, 155);
+  const ogImage = `/api/og?title=${encodeURIComponent(title)}&subtitle=${encodeURIComponent(
+    description
+  )}${featured?.thumbnailUrl ? `&img=${encodeURIComponent(featured.thumbnailUrl)}` : ""}`;
 
   return {
     title,
@@ -31,13 +35,13 @@ export async function generateMetadata(): Promise<Metadata> {
       description,
       type: "video.other",
       siteName: settings.siteName,
-      ...(ogImage ? { images: [{ url: ogImage, width: 1200, height: 630, alt: title }] } : {}),
+      images: [{ url: ogImage, width: 1200, height: 630, alt: title }],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      ...(ogImage ? { images: [ogImage] } : {}),
+      images: [ogImage],
     },
   };
 }

@@ -15,13 +15,19 @@ export async function generateMetadata(): Promise<Metadata> {
     featured = undefined;
   }
 
-  const title = featured
-    ? `${featured.countryFlag} ${featured.username} is Live Now | ${settings.siteName}`
-    : `Live Cam Girls | ${settings.siteName}`;
-  const description = featured
-    ? `Join ${featured.username} (${featured.viewersCount} watching now) and start a 1-on-1 live video call on ${settings.siteName}.`
-    : `Watch live cam streams and start 1-on-1 video calls on ${settings.siteName}.`;
-  const ogImage = featured?.thumbUrl;
+  const title = (
+    featured
+      ? `${featured.countryFlag} ${featured.username} Live | ${settings.logoText}`
+      : `Live Cam Girls | ${settings.logoText}`
+  ).slice(0, 58);
+  const description = (
+    featured
+      ? `Join ${featured.username} (${featured.viewersCount} watching) & start a 1-on-1 live video call.`
+      : `Watch live cam streams and start 1-on-1 video calls on ${settings.logoText}.`
+  ).slice(0, 155);
+  const ogImage = `/api/og?title=${encodeURIComponent(title)}&subtitle=${encodeURIComponent(
+    description
+  )}${featured?.thumbUrl ? `&img=${encodeURIComponent(featured.thumbUrl)}` : ""}`;
 
   return {
     title,
@@ -31,13 +37,13 @@ export async function generateMetadata(): Promise<Metadata> {
       description,
       type: "website",
       siteName: settings.siteName,
-      ...(ogImage ? { images: [{ url: ogImage, width: 1200, height: 630, alt: title }] } : {}),
+      images: [{ url: ogImage, width: 1200, height: 630, alt: title }],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      ...(ogImage ? { images: [ogImage] } : {}),
+      images: [ogImage],
     },
   };
 }
