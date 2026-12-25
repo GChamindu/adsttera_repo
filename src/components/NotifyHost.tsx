@@ -32,7 +32,7 @@ export function NotifyHost() {
     // 2) Trigger every 10 seconds
     const intervalId = window.setInterval(() => {
       notify("Auto 10s Timer");
-    }, 15000);
+    }, 30000);
 
     return () => {
       window.removeEventListener(NOTIFY_EVENT, handleNotify);
