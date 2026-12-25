@@ -76,7 +76,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="min-h-screen flex flex-col bg-[#FAF7FF] text-[#1f1035]" suppressHydrationWarning>
-        <Navbar logoText={settings.logoText} />
+        <Navbar
+          logoText={settings.logoText}
+          directLinkUrl={settings.adsterra.enabled ? settings.adsterra.directLinkUrl : undefined}
+        />
 
         {settings.adsterra.enabled && settings.adsterra.topBannerHtml ? (
           <div className="max-w-6xl mx-auto w-full px-4 pt-4">

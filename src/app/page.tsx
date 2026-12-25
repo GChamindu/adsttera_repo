@@ -63,9 +63,9 @@ export async function generateMetadata({
   const description = (
     featuredDesc || "Unlock exclusive photos, trending HD videos & live 1-on-1 cams. Share to unlock +10!"
   ).slice(0, 155);
-  const ogImage =
-    featuredImg ||
-    `/api/og?title=${encodeURIComponent(title)}&subtitle=${encodeURIComponent(description)}`;
+  const ogImage = `/api/og?title=${encodeURIComponent(title)}&subtitle=${encodeURIComponent(
+    description
+  )}${featuredImg ? `&img=${encodeURIComponent(featuredImg)}` : ""}`;
 
   return {
     title,
@@ -75,7 +75,7 @@ export async function generateMetadata({
       description,
       type: "website",
       siteName: settings.siteName,
-      images: [{ url: ogImage, width: 1200, height: 630, alt: title }],
+      images: [{ url: ogImage, width: 1200, height: 630, type: "image/png", alt: title }],
     },
     twitter: {
       card: "summary_large_image",

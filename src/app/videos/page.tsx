@@ -13,6 +13,14 @@ function isIframeSource(item: MediaItem): boolean {
   return item.source === "external" || target.includes("/embed/") || target.startsWith("http");
 }
 
+function resolveThumbSrc(url?: string): string | undefined {
+  if (!url) return undefined;
+  if (/^https:\/\/pix-[^/]+\.phncdn\.com\//i.test(url)) {
+    return `/api/img?u=${encodeURIComponent(url)}`;
+  }
+  return url;
+}
+
 const LOCAL_VIDEO_SPONSOR_BATCHES_KEY = "pg_local_video_sponsor_batches";
 
 export default function VideosPage() {
@@ -305,7 +313,7 @@ export default function VideosPage() {
                     >
                       {video.thumbnailUrl ? (
                         <img
-                          src={video.thumbnailUrl}
+                          src={resolveThumbSrc(video.thumbnailUrl)}
                           alt={video.title}
                           loading="lazy"
                           className="w-full h-full object-cover"

@@ -10,6 +10,13 @@ import { trackSiteInteraction } from "@/lib/analytics";
 
 const LOCAL_SPONSOR_BATCHES_KEY = "pg_local_sponsor_batches";
 
+function resolveImageSrc(url: string): string {
+  if (/^https:\/\/pix-[^/]+\.phncdn\.com\//i.test(url)) {
+    return `/api/img?u=${encodeURIComponent(url)}`;
+  }
+  return url;
+}
+
 export function GalleryView({ initialRef }: { initialRef?: string }) {
   const [items, setItems] = useState<MediaItem[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
@@ -24,8 +31,11 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
 
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [unlockOpen, setUnlockOpen] = useState(false);
+  const [lockedShareItem, setLockedShareItem] = useState<MediaItem | null>(null);
+  const [showNextLockedPreview, setShowNextLockedPreview] = useState(false);
   const [localBatches, setLocalBatches] = useState(0);
   const [sponsorBatches, setSponsorBatches] = useState(0);
+  const [failedUrls, setFailedUrls] = useState<Set<string>>(() => new Set());
   const touchStartX = useRef<number | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
@@ -102,9 +112,10 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
     (stats?.unlockedGalleryCount ?? baseLimit) + sponsorBatches * batchSize,
     baseLimit + (localBatches + sponsorBatches) * batchSize
   );
+  const validItems = items.filter((i) => !failedUrls.has(i.url));
   const nextUnlockIsSponsor = sponsorBatches <= localBatches;
-  const unlockedItems = items.slice(0, unlockedLimit);
-  const lockedCount = Math.max(0, items.length - unlockedItems.length);
+  const unlockedItems = validItems.slice(0, unlockedLimit);
+  const lockedCount = Math.max(0, validItems.length - unlockedItems.length);
 
   useEffect(() => {
     if (hasMore && !loading && !loadingMore && items.length > 0 && unlockedLimit >= items.length - 10) {
@@ -116,7 +127,9 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
 
   function openImage(idx: number) {
     if (idx >= unlockedLimit) {
-      trackSiteInteraction({ action: "unlock_modal_open", section: "gallery", itemId: items[idx]?.id });
+      const clicked = items[idx] || null;
+      setLockedShareItem(clicked);
+      trackSiteInteraction({ action: "unlock_modal_open", section: "gallery", itemId: clicked?.id });
       setUnlockOpen(true);
       return;
     }
@@ -256,7 +269,7 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
           {unlockedItems.map((item, idx) => (
             <button
               key={`${item.id}:${idx}`}
@@ -265,9 +278,16 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
               className="group relative aspect-[4/5] rounded-2xl overflow-hidden bg-white border border-purple-100 glow-card text-left transition-transform hover:-translate-y-1"
             >
               <img
-                src={item.url}
+                src={resolveImageSrc(item.url)}
                 alt={item.title}
                 loading="lazy"
+                onError={() =>
+                  setFailedUrls((prev) => {
+                    const next = new Set(prev);
+                    next.add(item.url);
+                    return next;
+                  })
+                }
                 className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
               />
               <div className="absolute inset-x-0 bottom-0 p-3 bg-gradient-to-t from-[#1a0533]/85 via-[#1a0533]/35 to-transparent text-white">
@@ -276,20 +296,50 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
               </div>
             </button>
           ))}
+
+          {/* When user clicks Show More after 20+ items, reveal the next 10 locked preview cards */}
+          {showNextLockedPreview && !nextUnlockIsSponsor
+            ? validItems.slice(unlockedLimit, unlockedLimit + batchSize).map((item, offset) => {
+                const realIdx = unlockedLimit + offset;
+                return (
+                  <button
+                    key={`locked:${item.id}:${realIdx}`}
+                    type="button"
+                    onClick={() => openImage(realIdx)}
+                    className="group relative aspect-[4/5] rounded-2xl overflow-hidden bg-white border border-purple-200 glow-card text-left transition-transform hover:-translate-y-1"
+                  >
+                    <img
+                      src={resolveImageSrc(item.url)}
+                      alt={item.title}
+                      loading="lazy"
+                      className="w-full h-full object-cover blur-lg scale-110 brightness-75"
+                    />
+                    <div className="absolute inset-0 bg-[#1e063b]/55 flex flex-col items-center justify-center p-3 text-center text-white">
+                      <span className="w-11 h-11 rounded-full cta-gradient flex items-center justify-center shadow-lg mb-2">
+                        <Lock className="w-5 h-5" />
+                      </span>
+                      <span className="text-xs font-bold">Tap to Share &amp; Unlock</span>
+                    </div>
+                  </button>
+                );
+              })
+            : null}
         </div>
       )}
 
-      {/* Locked Next-Batch Gate (hidden until unlocked) */}
+      {/* Locked Next-Batch Gate (hidden until unlocked / Show More) */}
       {!loading && (lockedCount > 0 || hasMore) ? (
-        <div className="mt-6 rounded-3xl bg-white border border-purple-200 p-6 text-center shadow-sm flex flex-col items-center gap-3">
+        <div className="mt-6 rounded-3xl bg-white border border-purple-200 p-5 sm:p-6 text-center shadow-sm flex flex-col items-center gap-3">
           <span className="text-[11px] uppercase tracking-wider font-bold text-purple-900/50">
-            {nextUnlockIsSponsor ? "Sponsored Unlock" : "Community Share Unlock"} &bull; +
-            {lockedCount} more hidden
+            {nextUnlockIsSponsor ? "Sponsored Unlock" : "Next 10 Collection"} &bull; +
+            {lockedCount} more available
           </span>
-          <p className="text-base font-extrabold text-[#43008A]">
+          <p className="text-sm sm:text-base font-extrabold text-[#43008A]">
             {nextUnlockIsSponsor
               ? `Explore our Sponsored Partner to unlock the next ${batchSize} photos!`
-              : `Share our site with friends or groups to unlock the next ${batchSize} photos!`}
+              : showNextLockedPreview
+              ? `Tap any locked photo above or click Share to unlock all ${batchSize} photos!`
+              : `Reveal the next ${batchSize} locked photos and share to unlock them!`}
           </p>
           {nextUnlockIsSponsor ? (
             <AdPlacement
@@ -297,13 +347,26 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
               enabled={Boolean(settings?.adsterra.enabled && settings?.adsterra.directLinkUrl)}
               directLinkUrl={settings?.adsterra.directLinkUrl}
               label={`Explore Sponsored Partner (+${batchSize} Photos)`}
-              onAfterClick={handleSponsorUnlock}
+              onAfterClick={() => {
+                setShowNextLockedPreview(false);
+                handleSponsorUnlock();
+              }}
               className="px-6 py-3 rounded-full cta-gradient text-white text-xs font-bold flex items-center gap-2 shadow-lg hover:scale-[1.02] transition-transform"
             />
+          ) : !showNextLockedPreview ? (
+            <button
+              type="button"
+              onClick={() => setShowNextLockedPreview(true)}
+              className="px-6 py-3 rounded-full cta-gradient text-white text-xs font-bold flex items-center gap-2 shadow-lg hover:scale-[1.02] transition-transform"
+            >
+              <Lock className="w-4 h-4" />
+              <span>Show More (+{batchSize} Locked)</span>
+            </button>
           ) : (
             <button
               type="button"
               onClick={() => {
+                setLockedShareItem(items[unlockedLimit] || items[0] || null);
                 trackSiteInteraction({ action: "unlock_modal_open", section: "gallery", label: "boundary_share_btn" });
                 setUnlockOpen(true);
               }}
@@ -370,7 +433,7 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
             </button>
 
             <img
-              src={activeItem.url}
+              src={resolveImageSrc(activeItem.url)}
               alt={activeItem.title}
               className="w-full h-full max-h-[78dvh] max-w-[96vw] object-contain rounded-2xl shadow-2xl"
             />
@@ -401,7 +464,7 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
                       onClick={() => setLightboxIndex(relIdx)}
                       className="w-12 h-12 rounded-xl overflow-hidden border border-white/25 hover:border-[#FF1493] shrink-0"
                     >
-                      <img src={rel.url} alt={rel.title} className="w-full h-full object-cover" />
+                      <img src={resolveImageSrc(rel.url)} alt={rel.title} className="w-full h-full object-cover" />
                     </button>
                   );
                 })}
@@ -417,14 +480,15 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
         stats={stats}
         directLinkUrl={settings?.adsterra.enabled ? settings.adsterra.directLinkUrl : undefined}
         shareContext={{
-          id: activeItem?.id || items[0]?.id,
+          id: lockedShareItem?.id || activeItem?.id || items[0]?.id,
           type: "gallery",
-          title: activeItem?.title || items[0]?.title,
-          imageUrl: activeItem?.url || items[0]?.url,
+          title: lockedShareItem?.title || activeItem?.title || items[0]?.title,
+          imageUrl: lockedShareItem?.url || activeItem?.url || items[0]?.url,
         }}
         onUnlocked={(next, batches) => {
           setStats(next);
           setLocalBatches(batches);
+          setShowNextLockedPreview(false);
         }}
       />
     </div>

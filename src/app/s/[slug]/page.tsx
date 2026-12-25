@@ -78,9 +78,9 @@ export async function generateMetadata({
 
   const title = `${contentTitle}`.slice(0, 58);
   const description = contentDesc.slice(0, 155);
-  const ogImage =
-    contentImg ||
-    `/api/og?title=${encodeURIComponent(title)}&subtitle=${encodeURIComponent(description)}`;
+  const ogImage = `/api/og?title=${encodeURIComponent(title)}&subtitle=${encodeURIComponent(
+    description
+  )}${contentImg ? `&img=${encodeURIComponent(contentImg)}` : ""}`;
 
   return {
     title,
@@ -90,7 +90,7 @@ export async function generateMetadata({
       description,
       type: parsed.type === "video" ? "video.other" : "website",
       siteName: settings.siteName,
-      images: [{ url: ogImage, width: 1200, height: 630, alt: title }],
+      images: [{ url: ogImage, width: 1200, height: 630, type: "image/png", alt: title }],
     },
     twitter: {
       card: "summary_large_image",

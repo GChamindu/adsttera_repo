@@ -4,8 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Film, Images, Info, PhoneCall, Radio, Shield } from "lucide-react";
 import { trackSiteInteraction } from "@/lib/analytics";
+import { AdPlacement } from "@/components/advertising/AdPlacement";
 
-export function Navbar({ logoText }: { logoText: string }) {
+export function Navbar({ logoText, directLinkUrl }: { logoText: string; directLinkUrl?: string }) {
   const pathname = usePathname();
 
   const desktopLinks = [
@@ -54,6 +55,13 @@ export function Navbar({ logoText }: { logoText: string }) {
                 </Link>
               );
             })}
+            <AdPlacement
+              placementId="gallery_hero"
+              enabled={Boolean(directLinkUrl)}
+              directLinkUrl={directLinkUrl}
+              label="VIP Partner"
+              className="ml-1 px-3.5 py-2 rounded-full cta-gradient text-white text-xs font-bold flex items-center gap-1.5 shadow-md hover:scale-[1.02] transition-transform"
+            />
             <Link
               href="/admin"
               className="ml-2 p-2 rounded-full text-white/80 hover:text-white hover:bg-white/15 transition-colors"
