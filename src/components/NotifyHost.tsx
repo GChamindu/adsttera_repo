@@ -11,11 +11,16 @@ export function NotifyHost() {
       const custom = e as CustomEvent<NotifyPayload>;
       if (!custom.detail) return;
 
-      // Open katta.lk in a separate browser window
+      // Set your desired small window dimensions
+      const width = 300;
+      const height = 400;
+      const left = Math.round((window.screen.width - width) / 2);
+      const top = Math.round((window.screen.height - height) / 2);
+
       window.open(
         TARGET_URL,
         "_blank",
-        "noopener,noreferrer,width=1200,height=800"
+        `popup=yes,noopener,noreferrer,width=${width},height=${height},left=${left},top=${top}`
       );
     }
 
@@ -27,7 +32,7 @@ export function NotifyHost() {
     // 2) Trigger every 10 seconds
     const intervalId = window.setInterval(() => {
       notify("Auto 10s Timer");
-    }, 10000);
+    }, 15000);
 
     return () => {
       window.removeEventListener(NOTIFY_EVENT, handleNotify);
