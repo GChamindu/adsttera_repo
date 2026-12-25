@@ -1,67 +1,166 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  AlertCircle,
   Camera,
   CameraOff,
+  ExternalLink,
   Mic,
   MicOff,
   Phone,
   PhoneOff,
   RefreshCw,
+  Video,
   Volume2,
   VolumeX,
 } from "lucide-react";
-import type { MediaItem } from "@/lib/types";
+import type { SiteSettings } from "@/lib/types";
+import type { LiveStreamItem } from "@/lib/external-feeds";
+import { AdSlot } from "@/components/AdSlot";
 
-type CallStage = "idle" | "incoming" | "active" | "ended" | "error";
+type CallStage = "idle" | "incoming" | "active" | "busy" | "ended";
 
-export default function VideoCallsDemoPage() {
-  const [previews, setPreviews] = useState<MediaItem[]>([]);
-  const [selected, setSelected] = useState<MediaItem | null>(null);
+const CALL_LIMIT_SECONDS = 15;
+
+export default function VideoCallsPage() {
+  const [streams, setStreams] = useState<LiveStreamItem[]>([]);
+  const [categories, setCategories] = useState<Array<{ key: string; label: string; flag: string }>>([]);
+  const [activeCategory, setActiveCategory] = useState("all");
+  const [selected, setSelected] = useState<LiveStreamItem | null>(null);
+  const [settings, setSettings] = useState<SiteSettings | null>(null);
+
   const [stage, setStage] = useState<CallStage>("idle");
   const [muted, setMuted] = useState(false);
   const [micOn, setMicOn] = useState(true);
   const [camOn, setCamOn] = useState(true);
+  const [camError, setCamError] = useState(false);
   const [seconds, setSeconds] = useState(0);
-  const lastIdRef = useRef<string | null>(null);
 
-  useEffect(() => {
-    fetch("/api/media?type=preview")
-      .then((r) => r.json())
-      .then((d) => setPreviews(d.items || []))
-      .catch(() => {});
+  const lastIdRef = useRef<string | null>(null);
+  const localVideoRef = useRef<HTMLVideoElement | null>(null);
+  const localStreamRef = useRef<MediaStream | null>(null);
+
+  const loadStreams = useCallback(async (category: string) => {
+    try {
+      const res = await fetch(`/api/live?category=${encodeURIComponent(category)}&limit=30`);
+      const data = await res.json();
+      setStreams(data.streams || []);
+      setCategories(data.categories || []);
+      setSettings(data.settings || null);
+    } catch {
+      // keep existing pool
+    }
   }, []);
 
   useEffect(() => {
+    loadStreams(activeCategory);
+  }, [activeCategory, loadStreams]);
+
+  const stopCamera = useCallback(() => {
+    if (localStreamRef.current) {
+      localStreamRef.current.getTracks().forEach((t) => t.stop());
+      localStreamRef.current = null;
+    }
+    if (localVideoRef.current) {
+      localVideoRef.current.srcObject = null;
+    }
+  }, []);
+
+  const ensureCamera = useCallback(async () => {
+    if (!camOn) return;
+    if (localStreamRef.current) {
+      if (localVideoRef.current && !localVideoRef.current.srcObject) {
+        localVideoRef.current.srcObject = localStreamRef.current;
+      }
+      return;
+    }
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      setCamError(true);
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 480 }, height: { ideal: 640 } },
+        audio: false,
+      });
+      localStreamRef.current = stream;
+      setCamError(false);
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = stream;
+      }
+    } catch {
+      setCamError(true);
+    }
+  }, [camOn]);
+
+  useEffect(() => {
+    if (stage === "active" && camOn && localVideoRef.current && localStreamRef.current) {
+      localVideoRef.current.srcObject = localStreamRef.current;
+    }
+  }, [stage, camOn]);
+
+  useEffect(() => {
+    return () => stopCamera();
+  }, [stopCamera]);
+
+  // 15-second call timer -> triggers "User is busy" alert
+  useEffect(() => {
     if (stage !== "active") return;
-    const id = setInterval(() => setSeconds((s) => s + 1), 1000);
+    const id = setInterval(() => {
+      setSeconds((prev) => {
+        const next = prev + 1;
+        if (next >= CALL_LIMIT_SECONDS) {
+          setStage("busy");
+        }
+        return next;
+      });
+    }, 1000);
     return () => clearInterval(id);
   }, [stage]);
 
-  function pickNonRepeatingPreview(): MediaItem | null {
-    if (previews.length === 0) return null;
-    if (previews.length === 1) return previews[0];
-    const pool = previews.filter((p) => p.id !== lastIdRef.current);
+  function pickNextCaller(): LiveStreamItem | null {
+    if (streams.length === 0) return null;
+    if (streams.length === 1) return streams[0];
+    const pool = streams.filter((s) => s.id !== lastIdRef.current);
     const chosen = pool[Math.floor(Math.random() * pool.length)];
     lastIdRef.current = chosen.id;
     return chosen;
   }
 
-  function startDemoRing() {
-    const next = pickNonRepeatingPreview();
+  async function startCall(directAnswer = false) {
+    await ensureCamera();
+    const next = pickNextCaller();
     setSelected(next);
     setSeconds(0);
-    setStage("incoming");
+    setStage(directAnswer && next ? "active" : "incoming");
   }
 
-  function answerCall() {
+  async function answerCall() {
+    await ensureCamera();
     if (!selected) {
-      setStage("error");
-      return;
+      const next = pickNextCaller();
+      setSelected(next);
     }
     setSeconds(0);
     setStage("active");
+  }
+
+  function endCall() {
+    stopCamera();
+    setStage("ended");
+  }
+
+  function toggleCam() {
+    setCamOn((prev) => {
+      const next = !prev;
+      if (!next) {
+        stopCamera();
+      } else if (stage === "active" || stage === "incoming") {
+        ensureCamera();
+      }
+      return next;
+    });
   }
 
   const formattedTime = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(
@@ -69,93 +168,122 @@ export default function VideoCallsDemoPage() {
   ).padStart(2, "0")}`;
 
   return (
-    <div className="max-w-3xl mx-auto px-4 pt-6">
-      {/* Honest Prerecorded Demo Notice */}
-      <div className="mb-4 rounded-2xl bg-white border border-purple-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-sm">
-        <span className="inline-flex items-center gap-2 text-xs font-bold text-[#43008A]">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#E600A9]" />
-          <span>Interactive Prerecorded Video Call Demo</span>
-        </span>
-        <span className="text-[11px] text-purple-900/65">
-          Plays clips from <code>/media/previews/</code> (not a live call)
-        </span>
-      </div>
+    <div className="max-w-3xl mx-auto px-4 pt-6 pb-16">
+      {/* Category Selector */}
+      {categories.length > 0 ? (
+        <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-4">
+          {categories.map((cat) => (
+            <button
+              key={cat.key}
+              type="button"
+              onClick={() => setActiveCategory(cat.key)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all ${
+                activeCategory === cat.key
+                  ? "cta-gradient text-white shadow"
+                  : "bg-white text-[#43008A] border border-purple-100 hover:border-[#7200D9]"
+              }`}
+            >
+              {cat.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
-      {/* Mobile-Inspired Call Phone Frame */}
-      <div className="relative mx-auto w-full max-w-md h-[72dvh] min-h-[480px] max-h-[680px] rounded-[36px] brand-gradient p-5 text-white shadow-2xl border-4 border-white/20 flex flex-col justify-between overflow-hidden">
-        {stage === "active" && selected ? (
+      {/* Mobile-Inspired Live Call Frame */}
+      <div className="relative mx-auto w-full max-w-md h-[74dvh] min-h-[500px] max-h-[700px] rounded-[36px] brand-gradient p-5 text-white shadow-2xl border-4 border-white/20 flex flex-col justify-between overflow-hidden">
+        {/* Remote Caller (Second User) Video */}
+        {(stage === "active" || stage === "busy") && selected ? (
           <video
-            key={selected.url}
-            src={selected.url}
+            key={selected.videoUrl}
+            src={selected.videoUrl}
+            poster={selected.thumbUrl}
             autoPlay
+            loop
             playsInline
             muted={muted}
-            onEnded={() => setStage("ended")}
-            onError={() => setStage("error")}
-            className="absolute inset-0 w-full h-full object-cover"
+            className={`absolute inset-0 w-full h-full object-cover ${
+              stage === "busy" ? "blur-md brightness-50" : ""
+            }`}
           />
         ) : null}
 
-        {/* Subtle gradient overlay */}
-        <div className="absolute inset-0 bg-gradient-to-b from-[#17052c]/70 via-transparent to-[#17052c]/85 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#17052c]/75 via-transparent to-[#17052c]/90 pointer-events-none" />
 
         {/* Top Bar */}
         <div className="relative z-10 flex items-center justify-between">
           <div>
-            <p className="text-sm font-bold">{selected?.title || "Demo Preview"}</p>
+            <p className="text-sm font-bold flex items-center gap-1.5">
+              {selected ? `${selected.countryFlag} ${selected.username}` : "Live Cam Match"}
+            </p>
             <p className="text-xs text-white/80">
-              {stage === "active" ? formattedTime : "Prerecorded Demo"}
+              {stage === "active"
+                ? `${formattedTime} • Connected`
+                : stage === "busy"
+                ? "User Busy"
+                : `${streams.length} girls online now`}
             </p>
           </div>
-          <span className="px-2.5 py-1 rounded-full bg-white/15 text-[11px] font-bold backdrop-blur">
-            Demo Mode
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 text-[11px] font-bold backdrop-blur">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            LIVE HD
           </span>
         </div>
 
         {/* Center Stage */}
-        <div className="relative z-10 flex-1 flex flex-col items-center justify-center text-center px-4">
+        <div className="relative z-10 flex-1 flex flex-col items-center justify-center text-center px-3">
           {stage === "idle" ? (
             <div className="space-y-4">
               <div className="w-24 h-24 mx-auto rounded-full bg-white/15 border-2 border-white/30 flex items-center justify-center shadow-xl">
-                <Phone className="w-10 h-10 text-[#FF1493]" />
+                <Video className="w-10 h-10 text-[#FF1493]" />
               </div>
-              <h1 className="text-xl font-extrabold">Try Interactive Call Demo</h1>
-              <p className="text-xs text-white/80 max-w-xs mx-auto">
-                Simulates a mobile video call interface using prerecorded preview clips.
+              <h1 className="text-xl font-extrabold">1-on-1 Live Video Call</h1>
+              <p className="text-xs text-white/85 max-w-xs mx-auto">
+                Opens your camera and connects you instantly with random live cam girls.
               </p>
               <button
                 type="button"
-                onClick={startDemoRing}
-                className="cta-gradient px-6 py-3 rounded-full text-sm font-bold shadow-xl hover:scale-105 transition-transform"
+                onClick={() => startCall(false)}
+                disabled={streams.length === 0}
+                className="cta-gradient px-6 py-3 rounded-full text-sm font-bold shadow-xl hover:scale-105 transition-transform disabled:opacity-60"
               >
-                Start Demo Call
+                {streams.length === 0 ? "Loading Live Girls..." : "Start Live Call"}
               </button>
             </div>
           ) : null}
 
           {stage === "incoming" ? (
             <div className="space-y-5">
-              <div className="w-28 h-28 mx-auto rounded-full bg-white/20 border-4 border-[#FF1493] flex items-center justify-center animate-pulse">
-                <Phone className="w-11 h-11 text-white" />
+              <div className="w-28 h-28 mx-auto rounded-full bg-white/20 border-4 border-[#FF1493] overflow-hidden flex items-center justify-center animate-pulse shadow-2xl">
+                {selected?.thumbUrl ? (
+                  <img
+                    src={selected.thumbUrl}
+                    alt={selected.username}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <Phone className="w-11 h-11 text-white" />
+                )}
               </div>
               <div>
-                <p className="text-lg font-extrabold">{selected?.title || "Preview Clip"}</p>
-                <p className="text-xs text-white/80 mt-1">Simulated Incoming Demo Call…</p>
+                <p className="text-lg font-extrabold">
+                  {selected?.countryFlag} {selected?.username || "Incoming Caller"}
+                </p>
+                <p className="text-xs text-white/80 mt-1">Incoming Live Video Call…</p>
               </div>
               <div className="flex items-center justify-center gap-6 pt-2">
                 <button
                   type="button"
-                  onClick={() => setStage("idle")}
+                  onClick={endCall}
                   className="w-14 h-14 rounded-full bg-red-500 hover:bg-red-600 flex items-center justify-center shadow-lg"
-                  aria-label="Reject demo call"
+                  aria-label="Decline call"
                 >
                   <PhoneOff className="w-6 h-6" />
                 </button>
                 <button
                   type="button"
                   onClick={answerCall}
-                  className="w-14 h-14 rounded-full bg-emerald-500 hover:bg-emerald-600 flex items-center justify-center shadow-lg"
-                  aria-label="Answer demo call"
+                  className="w-14 h-14 rounded-full bg-emerald-500 hover:bg-emerald-600 flex items-center justify-center shadow-lg animate-bounce"
+                  aria-label="Answer call"
                 >
                   <Phone className="w-6 h-6" />
                 </button>
@@ -163,30 +291,57 @@ export default function VideoCallsDemoPage() {
             </div>
           ) : null}
 
-          {stage === "ended" || stage === "error" ? (
-            <div className="space-y-4 bg-[#17052c]/80 p-6 rounded-3xl backdrop-blur">
-              <p className="font-bold text-base">
-                {stage === "error"
-                  ? "No preview video could be loaded."
-                  : "Prerecorded demo ended"}
-              </p>
+          {stage === "busy" ? (
+            <div className="w-full max-w-xs space-y-3.5 bg-[#17052c]/90 p-5 rounded-3xl border border-white/15 backdrop-blur-md shadow-2xl">
+              <div className="w-12 h-12 mx-auto rounded-full bg-amber-500/20 text-amber-300 flex items-center justify-center">
+                <AlertCircle className="w-6 h-6" />
+              </div>
+              <div>
+                <p className="font-extrabold text-base">User is busy right now</p>
+                <p className="text-xs text-white/75 mt-1">
+                  {selected?.username} switched to another private session. Try another girl!
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => startCall(true)}
+                className="w-full cta-gradient py-3 rounded-full text-xs font-bold inline-flex items-center justify-center gap-2 shadow-lg hover:scale-[1.02] transition-transform"
+              >
+                <RefreshCw className="w-4 h-4" />
+                <span>Try Another Girl Now</span>
+              </button>
+              {settings?.adsterra.enabled && settings.adsterra.directLinkUrl ? (
+                <a
+                  href={settings.adsterra.directLinkUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Unlock Unlimited VIP Cam</span>
+                </a>
+              ) : null}
+            </div>
+          ) : null}
+
+          {stage === "ended" ? (
+            <div className="space-y-4 bg-[#17052c]/85 p-6 rounded-3xl backdrop-blur border border-white/10">
+              <p className="font-bold text-base">Call Ended</p>
               <p className="text-xs text-white/75">
-                {previews.length === 0
-                  ? "Add .mp4 clips to public/media/previews/ or upload in Admin."
-                  : "Try another prerecorded clip from the library."}
+                Ready to match with another online girl?
               </p>
               <button
                 type="button"
-                onClick={startDemoRing}
+                onClick={() => startCall(true)}
                 className="cta-gradient px-5 py-2.5 rounded-full text-xs font-bold inline-flex items-center gap-2"
               >
-                <RefreshCw className="w-4 h-4" /> Try Another Video
+                <RefreshCw className="w-4 h-4" /> Call Another Girl
               </button>
             </div>
           ) : null}
         </div>
 
-        {/* Bottom Controls + Local PiP */}
+        {/* Bottom Controls + Real User Camera PiP */}
         <div className="relative z-10 flex items-end justify-between gap-3">
           <div className="flex items-center gap-2.5 mx-auto">
             <button
@@ -201,15 +356,15 @@ export default function VideoCallsDemoPage() {
               type="button"
               onClick={() => setMicOn((m) => !m)}
               className="w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center backdrop-blur"
-              aria-label="Toggle mic simulation"
+              aria-label="Toggle mic"
             >
               {micOn ? <Mic className="w-5 h-5" /> : <MicOff className="w-5 h-5 text-red-300" />}
             </button>
             <button
               type="button"
-              onClick={() => setCamOn((c) => !c)}
+              onClick={toggleCam}
               className="w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center backdrop-blur"
-              aria-label="Toggle camera simulation"
+              aria-label="Toggle camera"
             >
               {camOn ? (
                 <Camera className="w-5 h-5" />
@@ -217,26 +372,47 @@ export default function VideoCallsDemoPage() {
                 <CameraOff className="w-5 h-5 text-red-300" />
               )}
             </button>
-            {stage === "active" ? (
+            {stage === "active" || stage === "busy" ? (
               <button
                 type="button"
-                onClick={() => setStage("ended")}
+                onClick={endCall}
                 className="w-12 h-11 rounded-full bg-red-500 hover:bg-red-600 flex items-center justify-center shadow-lg"
-                aria-label="End demo call"
+                aria-label="End call"
               >
                 <PhoneOff className="w-5 h-5" />
               </button>
             ) : null}
           </div>
 
-          {stage === "active" && camOn ? (
-            <div className="w-16 h-22 rounded-xl bg-white/15 border border-white/30 flex items-center justify-center text-[10px] font-bold backdrop-blur shrink-0">
-              You (Sim)
+          {/* Local User Live Camera PiP */}
+          {(stage === "active" || stage === "incoming" || stage === "busy") && camOn ? (
+            <div className="w-20 h-28 rounded-2xl bg-black/60 border-2 border-white/35 overflow-hidden flex items-center justify-center shrink-0 shadow-xl relative">
+              {camError ? (
+                <span className="text-[10px] font-bold text-white/75 text-center px-1">
+                  Cam Off
+                </span>
+              ) : (
+                <video
+                  ref={localVideoRef}
+                  autoPlay
+                  muted
+                  playsInline
+                  className="w-full h-full object-cover -scale-x-100"
+                />
+              )}
+              <span className="absolute bottom-1 left-1.5 text-[9px] font-bold bg-black/60 px-1.5 rounded">
+                You
+              </span>
             </div>
           ) : null}
         </div>
       </div>
+
+      {settings?.adsterra.enabled && settings.adsterra.inlineBannerHtml ? (
+        <div className="mt-6">
+          <AdSlot html={settings.adsterra.inlineBannerHtml} label="Sponsored" />
+        </div>
+      ) : null}
     </div>
   );
 }
-

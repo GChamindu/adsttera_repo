@@ -1,9 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Film, Lock, Maximize2, Play, Shuffle, X } from "lucide-react";
-import type { MediaItem, ReferralStats, SiteSettings } from "@/lib/types";
-import { WhatsAppUnlockModal } from "@/components/WhatsAppUnlockModal";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, ExternalLink, Film, Maximize2, Play, RefreshCw, Shuffle, X } from "lucide-react";
+import type { MediaItem, SiteSettings } from "@/lib/types";
 import { AdSlot } from "@/components/AdSlot";
 
 function isIframeSource(item: MediaItem): boolean {
@@ -15,55 +14,74 @@ export default function VideosPage() {
   const [items, setItems] = useState<MediaItem[]>([]);
   const [categories, setCategories] = useState<string[]>(["All"]);
   const [activeCategory, setActiveCategory] = useState<string>("All");
-  const [totalCount, setTotalCount] = useState<number>(0);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
   const [settings, setSettings] = useState<SiteSettings | null>(null);
-  const [stats, setStats] = useState<ReferralStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [shuffling, setShuffling] = useState(false);
 
-  // MeetVibely-style: inline in-card player + optional theater modal
   const [inlinePlayingId, setInlinePlayingId] = useState<string | null>(null);
   const [playerIndex, setPlayerIndex] = useState<number | null>(null);
-  const [unlockOpen, setUnlockOpen] = useState(false);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
 
-  const loadVideos = useCallback(async (category: string, isShuffle = false) => {
-    if (isShuffle) setShuffling(true);
-    else setLoading(true);
-    setInlinePlayingId(null);
+  const loadVideos = useCallback(
+    async (category: string, targetPage: number, append: boolean, isShuffle = false) => {
+      if (isShuffle) setShuffling(true);
+      else if (append) setLoadingMore(true);
+      else setLoading(true);
 
-    try {
-      const [mRes, rRes] = await Promise.all([
-        fetch(
-          `/api/media?type=video&category=${encodeURIComponent(category)}&shuffle=1&limit=60`
-        ),
-        fetch("/api/referrals"),
-      ]);
-      const mJson = await mRes.json();
-      const rJson = await rRes.json();
-      setItems(mJson.items || []);
-      setTotalCount(mJson.total ?? (mJson.items?.length || 0));
-      setCategories(["All", ...(mJson.categories || [])]);
-      setSettings(mJson.settings || null);
-      setStats(rJson);
-    } catch {
-      // keep previous state on transient network errors
-    } finally {
-      setLoading(false);
-      setShuffling(false);
-    }
-  }, []);
+      if (!append) setInlinePlayingId(null);
+
+      try {
+        const res = await fetch(
+          `/api/media?type=video&category=${encodeURIComponent(category)}&shuffle=1&page=${targetPage}`
+        );
+        const mJson = await res.json();
+        const incoming: MediaItem[] = mJson.items || [];
+        setSettings(mJson.settings || null);
+        setHasMore(Boolean(mJson.hasMore));
+        setCategories((prev) => Array.from(new Set(["All", ...prev.filter((c) => c !== "All"), ...(mJson.categories || [])])));
+        setItems((prev) => {
+          if (!append) return incoming;
+          const seen = new Set(prev.map((i) => i.id));
+          return [...prev, ...incoming.filter((i) => !seen.has(i.id))];
+        });
+      } catch {
+        // keep current state on transient error
+      } finally {
+        setLoading(false);
+        setLoadingMore(false);
+        setShuffling(false);
+      }
+    },
+    []
+  );
 
   useEffect(() => {
-    loadVideos(activeCategory, false);
+    setPage(1);
+    loadVideos(activeCategory, 1, false, false);
   }, [activeCategory, loadVideos]);
 
-  const unlockedLimit = stats?.unlockedVideoCount ?? settings?.initialVideoLimit ?? 3;
-  const unlockedItems = items.slice(0, unlockedLimit);
-  const lockedRemainingCount = Math.max(0, totalCount - unlockedItems.length);
-  const activeVideo = playerIndex !== null ? unlockedItems[playerIndex] : null;
-  const related = activeVideo
-    ? unlockedItems.filter((v) => v.id !== activeVideo.id).slice(0, 3)
-    : [];
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || !hasMore || loading || loadingMore) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          const nextPage = page + 1;
+          setPage(nextPage);
+          loadVideos(activeCategory, nextPage, true, false);
+        }
+      },
+      { rootMargin: "360px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [activeCategory, hasMore, loadVideos, loading, loadingMore, page]);
+
+  const activeVideo = playerIndex !== null ? items[playerIndex] : null;
+  const related = activeVideo ? items.filter((v) => v.id !== activeVideo.id).slice(0, 3) : [];
 
   function trackView(item: MediaItem) {
     fetch("/api/media", {
@@ -74,10 +92,6 @@ export default function VideosPage() {
   }
 
   function handleCardPlay(idx: number) {
-    if (idx >= unlockedLimit) {
-      setUnlockOpen(true);
-      return;
-    }
     const item = items[idx];
     if (!item) return;
     setInlinePlayingId(item.id);
@@ -85,10 +99,6 @@ export default function VideosPage() {
   }
 
   function openTheater(idx: number) {
-    if (idx >= unlockedLimit) {
-      setUnlockOpen(true);
-      return;
-    }
     setInlinePlayingId(null);
     setPlayerIndex(idx);
     const item = items[idx];
@@ -96,51 +106,53 @@ export default function VideosPage() {
   }
 
   function stepVideo(delta: number) {
-    if (playerIndex === null || unlockedItems.length === 0) return;
-    setPlayerIndex((playerIndex + delta + unlockedItems.length) % unlockedItems.length);
+    if (playerIndex === null || items.length === 0) return;
+    setPlayerIndex((playerIndex + delta + items.length) % items.length);
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 pt-6 pb-12">
+    <div className="max-w-6xl mx-auto px-4 pt-6 pb-16">
       <section className="rounded-3xl brand-gradient text-white p-6 md:p-8 mb-6 shadow-xl">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-xs font-bold mb-3">
               <Film className="w-3.5 h-3.5 text-[#FF1493]" />
-              <span>Video Library • Instant Embed</span>
+              <span>Unlimited Videos • Auto-Shuffled</span>
             </span>
             <h1 className="text-2xl md:text-3xl font-extrabold">Community Videos</h1>
             <p className="text-sm text-white/85 mt-1">
-              <strong>{unlockedItems.length}</strong> unlocked &bull;{" "}
-              <strong>+{lockedRemainingCount}</strong> more videos available ({totalCount} total).
-              Tap any video to watch right here without leaving the site.
+              <strong>{items.length}</strong> videos loaded &bull; Never-ending feed across all
+              tags. Tap any video to play right here without leaving the site.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              onClick={() => loadVideos(activeCategory, true)}
+              onClick={() => {
+                setPage(1);
+                loadVideos(activeCategory, 1, false, true);
+              }}
               disabled={shuffling}
-              className="px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-60"
+              className="cta-gradient px-5 py-2.5 rounded-full text-xs font-bold shadow-lg flex items-center gap-1.5 hover:scale-[1.02] transition-transform disabled:opacity-60"
             >
               <Shuffle className={`w-4 h-4 ${shuffling ? "animate-spin" : ""}`} />
               <span>{shuffling ? "Shuffling..." : "Shuffle Random"}</span>
             </button>
-            {lockedRemainingCount > 0 ? (
-              <button
-                type="button"
-                onClick={() => setUnlockOpen(true)}
-                className="cta-gradient px-5 py-2.5 rounded-full text-xs font-bold shadow-lg hover:scale-[1.02] transition-transform"
+            {settings?.adsterra.enabled && settings.adsterra.directLinkUrl ? (
+              <a
+                href={settings.adsterra.directLinkUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5"
               >
-                Unlock +{lockedRemainingCount} More ({stats?.visits ?? 0}/
-                {stats?.nextMilestone ?? 5})
-              </button>
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>VIP Partner</span>
+              </a>
             ) : null}
           </div>
         </div>
       </section>
 
-      {/* Tag / Category Pills */}
       {categories.length > 1 ? (
         <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-5">
           {categories.map((cat) => (
@@ -176,8 +188,7 @@ export default function VideosPage() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {items.map((video, idx) => {
-            const locked = idx >= unlockedLimit;
-            const isPlayingInline = !locked && inlinePlayingId === video.id;
+            const isPlayingInline = inlinePlayingId === video.id;
             const embedSrc = video.embedUrl || video.url;
 
             return (
@@ -210,27 +221,21 @@ export default function VideosPage() {
                       type="button"
                       onClick={() => handleCardPlay(idx)}
                       className="w-full h-full block relative text-left"
-                      aria-label={locked ? `Unlock ${video.title}` : `Play ${video.title}`}
+                      aria-label={`Play ${video.title}`}
                     >
                       {video.thumbnailUrl ? (
                         <img
                           src={video.thumbnailUrl}
                           alt={video.title}
                           loading="lazy"
-                          className={`w-full h-full object-cover ${
-                            locked ? "blur-md brightness-75 scale-105" : ""
-                          }`}
+                          className="w-full h-full object-cover"
                         />
                       ) : (
                         <div className="w-full h-full brand-gradient opacity-85" />
                       )}
                       <div className="absolute inset-0 flex items-center justify-center">
                         <span className="w-12 h-12 rounded-full cta-gradient text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
-                          {locked ? (
-                            <Lock className="w-5 h-5" />
-                          ) : (
-                            <Play className="w-5 h-5 ml-0.5" />
-                          )}
+                          <Play className="w-5 h-5 ml-0.5" />
                         </span>
                       </div>
                       {video.duration ? (
@@ -238,34 +243,25 @@ export default function VideosPage() {
                           {video.duration}
                         </span>
                       ) : null}
-                      {locked ? (
-                        <span className="absolute top-2 left-2 px-2.5 py-0.5 rounded-full bg-[#FF1493]/90 text-white text-[10px] font-bold">
-                          Locked
-                        </span>
-                      ) : null}
                     </button>
                   )}
 
-                  {!locked ? (
-                    <button
-                      type="button"
-                      onClick={() => openTheater(idx)}
-                      title="Open Theater Mode"
-                      aria-label="Open Theater Mode"
-                      className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/65 hover:bg-[#8500F5] text-white flex items-center justify-center transition-colors"
-                    >
-                      <Maximize2 className="w-3.5 h-3.5" />
-                    </button>
-                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => openTheater(idx)}
+                    title="Open Theater Mode"
+                    aria-label="Open Theater Mode"
+                    className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/65 hover:bg-[#8500F5] text-white flex items-center justify-center transition-colors"
+                  >
+                    <Maximize2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
 
                 <div className="p-4 flex-1 flex flex-col justify-between">
                   <p className="font-bold text-sm text-[#1f1035] line-clamp-2">{video.title}</p>
                   <div className="flex items-center justify-between mt-2 text-xs text-purple-900/60">
                     <span>{video.category}</span>
-                    {video.views > 0 ? (
-                      <span>{video.views.toLocaleString()} views</span>
-                    ) : null}
+                    {video.views > 0 ? <span>{video.views.toLocaleString()} views</span> : null}
                   </div>
                 </div>
               </div>
@@ -274,7 +270,31 @@ export default function VideosPage() {
         </div>
       )}
 
-      {/* MeetVibely-style Full-Screen Theater Modal Player */}
+      {settings?.adsterra.enabled && settings.adsterra.inlineBannerHtml ? (
+        <div className="mt-6">
+          <AdSlot html={settings.adsterra.inlineBannerHtml} label="Sponsored" />
+        </div>
+      ) : null}
+
+      <div ref={sentinelRef} className="mt-8 flex justify-center">
+        {hasMore ? (
+          <button
+            type="button"
+            onClick={() => {
+              const nextPage = page + 1;
+              setPage(nextPage);
+              loadVideos(activeCategory, nextPage, true, false);
+            }}
+            disabled={loadingMore}
+            className="px-6 py-2.5 rounded-full bg-white border border-purple-200 text-[#43008A] text-xs font-bold flex items-center gap-2 shadow-sm hover:border-[#7200D9]"
+          >
+            <RefreshCw className={`w-4 h-4 ${loadingMore ? "animate-spin" : ""}`} />
+            <span>{loadingMore ? "Loading more videos..." : "Load More Videos"}</span>
+          </button>
+        ) : null}
+      </div>
+
+      {/* Theater Modal Player */}
       {activeVideo && playerIndex !== null ? (
         <div
           className="fixed inset-0 z-50 bg-[#0d0219]/95 backdrop-blur-md flex flex-col justify-between p-4 overflow-y-auto"
@@ -326,7 +346,7 @@ export default function VideosPage() {
                 <ChevronLeft className="w-4 h-4" /> Prev
               </button>
               <span className="text-xs text-white/70">
-                {playerIndex + 1} / {unlockedItems.length}
+                {playerIndex + 1} / {items.length}
               </span>
               <button
                 type="button"
@@ -348,7 +368,7 @@ export default function VideosPage() {
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {related.map((rel) => {
-                    const idx = unlockedItems.findIndex((v) => v.id === rel.id);
+                    const idx = items.findIndex((v) => v.id === rel.id);
                     return (
                       <button
                         key={rel.id}
@@ -369,13 +389,6 @@ export default function VideosPage() {
           </div>
         </div>
       ) : null}
-
-      <WhatsAppUnlockModal
-        open={unlockOpen}
-        onClose={() => setUnlockOpen(false)}
-        stats={stats}
-        directLinkUrl={settings?.adsterra.enabled ? settings.adsterra.directLinkUrl : undefined}
-      />
     </div>
   );
 }

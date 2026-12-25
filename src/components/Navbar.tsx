@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Film, Images, Info, PhoneCall, Shield } from "lucide-react";
+import { Film, Images, Info, PhoneCall, Radio, Shield } from "lucide-react";
 
 export function Navbar({ logoText }: { logoText: string }) {
   const pathname = usePathname();
@@ -10,6 +10,7 @@ export function Navbar({ logoText }: { logoText: string }) {
   const desktopLinks = [
     { href: "/", label: "Gallery", icon: Images },
     { href: "/videos", label: "Videos", icon: Film },
+    { href: "/live", label: "Live", icon: Radio },
     { href: "/video-calls", label: "Video Calls", icon: PhoneCall },
     { href: "/about", label: "About", icon: Info },
   ];
@@ -17,7 +18,8 @@ export function Navbar({ logoText }: { logoText: string }) {
   const mobileLinks = [
     { href: "/", label: "Gallery", icon: Images },
     { href: "/videos", label: "Videos", icon: Film },
-    { href: "/video-calls", label: "Video Calls", icon: PhoneCall },
+    { href: "/live", label: "Live", icon: Radio },
+    { href: "/video-calls", label: "Calls", icon: PhoneCall },
   ];
 
   return (
@@ -79,7 +81,7 @@ export function Navbar({ logoText }: { logoText: string }) {
         style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
         aria-label="Mobile Navigation"
       >
-        <div className="grid grid-cols-3 h-16">
+        <div className="grid grid-cols-4 h-16">
           {mobileLinks.map(({ href, label, icon: Icon }) => {
             const active = pathname === href;
             return (

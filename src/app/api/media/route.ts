@@ -6,18 +6,17 @@ import type { MediaItem, MediaType } from "@/lib/types";
 export async function GET(request: NextRequest) {
   const typeParam = request.nextUrl.searchParams.get("type") as MediaType | null;
   const category = request.nextUrl.searchParams.get("category");
-  const shuffle = request.nextUrl.searchParams.get("shuffle") !== "0"; // default shuffled for fresh random order
+  const shuffle = request.nextUrl.searchParams.get("shuffle") !== "0";
   const refresh = request.nextUrl.searchParams.get("refresh") === "1";
   const page = Math.max(1, Number(request.nextUrl.searchParams.get("page") || 1));
-  const limit = Math.min(200, Math.max(1, Number(request.nextUrl.searchParams.get("limit") || 60)));
 
-  const localItems = syncAndListMedia(typeParam || undefined, false);
+  const localItems = page === 1 ? syncAndListMedia(typeParam || undefined, false) : [];
   let externalItems: MediaItem[] = [];
 
   if (typeParam === "video") {
-    externalItems = await getExternalVideos(refresh);
+    externalItems = await getExternalVideos(refresh, page);
   } else if (typeParam === "gallery") {
-    externalItems = await getExternalAlbumPhotos(refresh);
+    externalItems = await getExternalAlbumPhotos(refresh, page);
   }
 
   const allItems = [...localItems, ...externalItems];
@@ -34,14 +33,11 @@ export async function GET(request: NextRequest) {
   }
 
   const ordered = shuffle ? shuffleArray(filtered) : filtered;
-  const total = ordered.length;
-  const offset = (page - 1) * limit;
-  const paged = ordered.slice(offset, offset + limit);
 
   return NextResponse.json({
-    items: paged,
-    total,
-    remainingCount: Math.max(0, total - (offset + paged.length)),
+    items: ordered,
+    total: ordered.length,
+    hasMore: externalItems.length > 0,
     page,
     categories,
     settings: getSettings(),
