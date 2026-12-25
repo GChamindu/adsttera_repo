@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, ExternalLink, Film, Lock, Maximize2, Play, RefreshCw, Shuffle, X } from "lucide-react";
 import type { MediaItem, ReferralStats, SiteSettings } from "@/lib/types";
 import { AdSlot } from "@/components/AdSlot";
-import { WhatsAppUnlockModal } from "@/components/WhatsAppUnlockModal";
+import { LOCAL_SHARE_BATCHES_KEY, WhatsAppUnlockModal } from "@/components/WhatsAppUnlockModal";
 import { showSiteAlert } from "@/components/GlobalAlert";
 
 function isIframeSource(item: MediaItem): boolean {
@@ -27,9 +27,16 @@ export default function VideosPage() {
   const [inlinePlayingId, setInlinePlayingId] = useState<string | null>(null);
   const [playerIndex, setPlayerIndex] = useState<number | null>(null);
   const [unlockOpen, setUnlockOpen] = useState(false);
+  const [localBatches, setLocalBatches] = useState(0);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    try {
+      const saved = Number(localStorage.getItem(LOCAL_SHARE_BATCHES_KEY) || "0");
+      if (Number.isFinite(saved) && saved > 0) setLocalBatches(saved);
+    } catch {
+      // ignore
+    }
     fetch("/api/referrals")
       .then((r) => r.json())
       .then((d) => setStats(d))
@@ -91,7 +98,12 @@ export default function VideosPage() {
     return () => observer.disconnect();
   }, [activeCategory, hasMore, loadVideos, loading, loadingMore, page]);
 
-  const unlockedLimit = stats?.unlockedVideoCount ?? settings?.initialVideoLimit ?? 20;
+  const baseLimit = settings?.initialVideoLimit ?? 20;
+  const batchSize = settings?.videoBatchSize ?? 10;
+  const unlockedLimit = Math.max(
+    stats?.unlockedVideoCount ?? baseLimit,
+    baseLimit + localBatches * batchSize
+  );
   const unlockedItems = items.slice(0, unlockedLimit);
   const lockedCount = Math.max(0, items.length - unlockedItems.length);
   const activeVideo = playerIndex !== null ? unlockedItems[playerIndex] : null;
@@ -480,7 +492,10 @@ export default function VideosPage() {
           title: activeVideo?.title || items[0]?.title,
           imageUrl: activeVideo?.thumbnailUrl || items[0]?.thumbnailUrl,
         }}
-        onUnlocked={(next) => setStats(next)}
+        onUnlocked={(next, batches) => {
+          setStats(next);
+          setLocalBatches(batches);
+        }}
       />
     </div>
   );

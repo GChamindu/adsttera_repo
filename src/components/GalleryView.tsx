@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, ExternalLink, Lock, RefreshCw, Shuffle, Sparkles, X } from "lucide-react";
 import type { MediaItem, ReferralStats, SiteSettings } from "@/lib/types";
 import { AdSlot } from "./AdSlot";
-import { WhatsAppUnlockModal } from "./WhatsAppUnlockModal";
+import { LOCAL_SHARE_BATCHES_KEY, WhatsAppUnlockModal } from "./WhatsAppUnlockModal";
 import { showSiteAlert } from "./GlobalAlert";
 
 export function GalleryView({ initialRef }: { initialRef?: string }) {
@@ -21,10 +21,17 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
 
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [unlockOpen, setUnlockOpen] = useState(false);
+  const [localBatches, setLocalBatches] = useState(0);
   const touchStartX = useRef<number | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    try {
+      const saved = Number(localStorage.getItem(LOCAL_SHARE_BATCHES_KEY) || "0");
+      if (Number.isFinite(saved) && saved > 0) setLocalBatches(saved);
+    } catch {
+      // ignore
+    }
     const refQuery = initialRef ? `?ref=${encodeURIComponent(initialRef)}` : "";
     fetch(`/api/referrals${refQuery}`)
       .then((r) => r.json())
@@ -87,7 +94,12 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
     return () => observer.disconnect();
   }, [activeCategory, hasMore, loadGallery, loading, loadingMore, page]);
 
-  const unlockedLimit = stats?.unlockedGalleryCount ?? settings?.initialGalleryLimit ?? 20;
+  const baseLimit = settings?.initialGalleryLimit ?? 20;
+  const batchSize = settings?.galleryBatchSize ?? 10;
+  const unlockedLimit = Math.max(
+    stats?.unlockedGalleryCount ?? baseLimit,
+    baseLimit + localBatches * batchSize
+  );
   const unlockedItems = items.slice(0, unlockedLimit);
   const lockedCount = Math.max(0, items.length - unlockedItems.length);
 
@@ -389,7 +401,10 @@ export function GalleryView({ initialRef }: { initialRef?: string }) {
           title: activeItem?.title || items[0]?.title,
           imageUrl: activeItem?.url || items[0]?.url,
         }}
-        onUnlocked={(next) => setStats(next)}
+        onUnlocked={(next, batches) => {
+          setStats(next);
+          setLocalBatches(batches);
+        }}
       />
     </div>
   );

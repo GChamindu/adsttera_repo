@@ -4,13 +4,15 @@ import { useState } from "react";
 import { Check, Copy, ExternalLink, Lock, Send, Share2, X } from "lucide-react";
 import type { ReferralStats } from "@/lib/types";
 
+export const LOCAL_SHARE_BATCHES_KEY = "pg_local_share_batches";
+
 interface WhatsAppUnlockModalProps {
   open: boolean;
   onClose: () => void;
   stats: ReferralStats | null;
   directLinkUrl?: string;
   shareContext?: { title?: string; imageUrl?: string };
-  onUnlocked?: (nextStats: ReferralStats) => void;
+  onUnlocked?: (nextStats: ReferralStats, localBatches: number) => void;
 }
 
 export function WhatsAppUnlockModal({
@@ -22,7 +24,6 @@ export function WhatsAppUnlockModal({
   onUnlocked,
 }: WhatsAppUnlockModalProps) {
   const [copied, setCopied] = useState(false);
-  const [unlocking, setUnlocking] = useState(false);
 
   if (!open) return null;
 
@@ -43,52 +44,101 @@ export function WhatsAppUnlockModal({
   const visits = stats?.visits ?? 0;
   const pct = Math.min(100, Math.round((visits / Math.max(1, nextMilestone)) * 100));
 
-  async function confirmShareUnlock() {
-    if (unlocking) return;
-    setUnlocking(true);
+  function triggerInstantUnlock(closeAfterMs?: number) {
+    // 1. Optimistically increment local share batches immediately so UI unlocks right away
+    let nextLocalBatches = 1;
     try {
-      const res = await fetch("/api/referrals", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "share_unlock" }),
-      });
-      if (res.ok) {
-        const nextStats = (await res.json()) as ReferralStats;
-        onUnlocked?.(nextStats);
+      const prev = Number(localStorage.getItem(LOCAL_SHARE_BATCHES_KEY) || "0");
+      nextLocalBatches = (Number.isFinite(prev) ? prev : 0) + 1;
+      localStorage.setItem(LOCAL_SHARE_BATCHES_KEY, String(nextLocalBatches));
+    } catch {
+      // ignore storage errors
+    }
+
+    const baseStats: ReferralStats = stats ?? {
+      code: "",
+      visits: 0,
+      unlockedGalleryCount: 20,
+      unlockedVideoCount: 20,
+      nextMilestone: 1,
+      progressToNext: 0,
+    };
+
+    onUnlocked?.(
+      {
+        ...baseStats,
+        unlockedGalleryCount: baseStats.unlockedGalleryCount + 10,
+        unlockedVideoCount: baseStats.unlockedVideoCount + 10,
+      },
+      nextLocalBatches
+    );
+
+    // 2. Persist on server with keepalive so mobile app-switching doesn't cancel the request
+    fetch("/api/referrals", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "share_unlock" }),
+      keepalive: true,
+    })
+      .then(async (res) => {
+        if (res.ok) {
+          const serverStats = (await res.json()) as ReferralStats;
+          onUnlocked?.(serverStats, nextLocalBatches);
+        }
+      })
+      .catch(() => {});
+
+    if (closeAfterMs !== undefined) {
+      setTimeout(() => onClose(), closeAfterMs);
+    }
+  }
+
+  async function copyLinkToClipboard(): Promise<void> {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(referralUrl);
+        return;
       }
     } catch {
-      // ignore network error
-    } finally {
-      setUnlocking(false);
+      // fallback below
+    }
+    try {
+      const input = document.createElement("input");
+      input.value = referralUrl;
+      document.body.appendChild(input);
+      input.select();
+      document.execCommand("copy");
+      document.body.removeChild(input);
+    } catch {
+      // ignore
     }
   }
 
   async function handleCopy() {
-    try {
-      await navigator.clipboard.writeText(referralUrl);
-      setCopied(true);
-      await confirmShareUnlock();
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // ignore clipboard errors
-    }
+    await copyLinkToClipboard();
+    setCopied(true);
+    triggerInstantUnlock(600);
+    setTimeout(() => setCopied(false), 2000);
   }
 
-  async function handleNativeShare() {
-    if (typeof navigator !== "undefined" && navigator.share) {
+  async function handleMoreAppsShare() {
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
       try {
         await navigator.share({
           title: shareContext?.title || "MeetVibely VIP Gallery",
           text: shareText,
           url: referralUrl,
         });
-        await confirmShareUnlock();
-        onClose();
-        return;
       } catch {
-        // user cancelled native share
+        // even if share sheet is closed/unsupported, fallback to copy
+        await copyLinkToClipboard();
       }
+    } else {
+      await copyLinkToClipboard();
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
     }
+    triggerInstantUnlock(400);
   }
 
   return (
@@ -106,7 +156,7 @@ export function WhatsAppUnlockModal({
             </span>
             <div>
               <h3 className="font-bold text-lg leading-tight">Share to Unlock +10</h3>
-              <p className="text-xs text-white/80">Share with friends or groups to unlock now</p>
+              <p className="text-xs text-white/80">Tap any share button below to unlock now</p>
             </div>
           </div>
           <button
@@ -121,8 +171,9 @@ export function WhatsAppUnlockModal({
 
         <div className="p-6 space-y-4">
           <p className="text-sm text-purple-950/80 leading-relaxed">
-            Share your invite link on <strong>WhatsApp, Telegram, or Social Media</strong> to
-            instantly unlock <strong>+10 more</strong> photos and videos!
+            Click <strong>Copy</strong>, <strong>WhatsApp</strong>, <strong>Telegram</strong>, or{" "}
+            <strong>More Apps</strong> to instantly unlock <strong>+10 more</strong> photos and
+            videos!
           </p>
 
           {/* Progress Bar */}
@@ -164,10 +215,7 @@ export function WhatsAppUnlockModal({
             href={waHref}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={() => {
-              confirmShareUnlock();
-              setTimeout(() => onClose(), 800);
-            }}
+            onClick={() => triggerInstantUnlock(500)}
             className="w-full py-3 rounded-2xl bg-[#25D366] hover:bg-[#1fb857] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-green-500/20 transition-all"
           >
             <Share2 className="w-4 h-4" />
@@ -180,10 +228,7 @@ export function WhatsAppUnlockModal({
               href={tgHref}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() => {
-                confirmShareUnlock();
-                setTimeout(() => onClose(), 800);
-              }}
+              onClick={() => triggerInstantUnlock(500)}
               className="py-2.5 rounded-2xl bg-[#0088cc] hover:bg-[#0077b5] text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
             >
               <Send className="w-3.5 h-3.5" />
@@ -191,7 +236,7 @@ export function WhatsAppUnlockModal({
             </a>
             <button
               type="button"
-              onClick={handleNativeShare}
+              onClick={handleMoreAppsShare}
               className="py-2.5 rounded-2xl bg-purple-100 hover:bg-purple-200 text-[#43008A] font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
             >
               <Share2 className="w-3.5 h-3.5" />
